@@ -28,13 +28,14 @@ export default function App() {
   const saved = useMemo(readSaved, []);
   const [patches,setPatches] = useState(saved.patches);
   const [offset,setOffset] = useState(Number(saved.offset || 0));
+  const [birdhouseStartedAt,setBirdhouseStartedAt] = useState(saved.birdhouseStartedAt || null);
   const [now,setNow] = useState(Date.now());
   const [filter,setFilter] = useState('All');
   const [modal,setModal] = useState(false);
   const [form,setForm] = useState(freshForm);
 
   useEffect(() => { const id=setInterval(()=>setNow(Date.now()),1000); return ()=>clearInterval(id); },[]);
-  useEffect(() => { localStorage.setItem(KEY,JSON.stringify({patches,offset})); },[patches,offset]);
+  useEffect(() => { localStorage.setItem(KEY,JSON.stringify({patches,offset,birdhouseStartedAt})); },[patches,offset,birdhouseStartedAt]);
 
   const shown = patches.filter(p => filter==='All' || p.category===filter);
   const ready = patches.filter(p => readyAt(p,offset)<=now).length;
@@ -48,13 +49,13 @@ export default function App() {
     setForm(freshForm()); setModal(false);
   }
   function backup() {
-    const blob=new Blob([JSON.stringify({patches,offset},null,2)],{type:'application/json'});
+    const blob=new Blob([JSON.stringify({patches,offset,birdhouseStartedAt},null,2)],{type:'application/json'});
     const url=URL.createObjectURL(blob),a=document.createElement('a'); a.href=url; a.download='gielinor-farming-backup.json'; a.click(); URL.revokeObjectURL(url);
   }
   function restore(e) {
     const file=e.target.files?.[0]; if(!file)return;
     const reader=new FileReader();
-    reader.onload=()=>{try{const v=JSON.parse(reader.result);if(Array.isArray(v.patches)){setPatches(v.patches);setOffset(Number(v.offset||0));}else alert('Invalid backup file.');}catch{alert('Could not read backup file.');}};
+    reader.onload=()=>{try{const v=JSON.parse(reader.result);if(Array.isArray(v.patches)){setPatches(v.patches);setOffset(Number(v.offset||0));setBirdhouseStartedAt(v.birdhouseStartedAt||null);}else alert('Invalid backup file.');}catch{alert('Could not read backup file.');}};
     reader.readAsText(file); e.target.value='';
   }
 
@@ -62,6 +63,20 @@ export default function App() {
     <header className="topbar"><div className="sigil">✦</div><div><div className="eyebrow">THE GIELINOR FIELD JOURNAL</div><h1>Farming Ledger</h1></div><div className="grow"/><button className="outline" onClick={backup}>↧ Backup</button></header>
     <section className="hero"><div className="hero-copy"><div className="eyebrow gold">YOUR PATCHES, AT A GLANCE</div><h2>Keep your crops<br/><em>growing.</em></h2><p>Track each patch, keep an eye on its growth, and plan your next farming run.</p><button className="primary" onClick={()=>setModal(true)}>＋ Add a patch</button></div><div className="hero-art" aria-hidden="true"><div className="sun"/><span className="plant">♣</span><span className="plant second">♣</span><div className="soil"/></div></section>
     <section className="stats"><div className="stat"><span>▦</span><div><b>{patches.length}</b><small>Tracked patches</small></div></div><div className="stat"><span>✦</span><div><b>{ready}</b><small>Ready to check</small></div></div><div className="stat"><span>◷</span><div><b>{patches.length-ready}</b><small>Still growing</small></div></div></section>
+    <section className="birdhouse-panel">
+      <div className="birdhouse-icon">♧</div>
+      <div className="birdhouse-copy">
+        <div className="eyebrow gold">HUNTER · FOSSIL ISLAND</div>
+        <h2>Birdhouse run</h2>
+        <p>Four traps · approximately 50 minutes to fill</p>
+        <div className={birdhouseStartedAt && now-birdhouseStartedAt>=50*60000?'birdhouse-time ready': 'birdhouse-time'}>{birdhouseStartedAt ? duration(50*60000-(now-birdhouseStartedAt)) : '50:00'}</div>
+        <small>{!birdhouseStartedAt?'Start the timer when you’ve baited your birdhouses.':now-birdhouseStartedAt>=50*60000?'Your birdhouses should be ready to check.':'Started '+new Date(birdhouseStartedAt).toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'})}</small>
+      </div>
+      <div className="birdhouse-actions">
+        {!birdhouseStartedAt ? <button className="primary" onClick={()=>setBirdhouseStartedAt(Date.now())}>▶ Start run</button> :
+          <><button className="primary" onClick={()=>setBirdhouseStartedAt(Date.now())}>↻ Start next run</button><button className="harvest" onClick={()=>setBirdhouseStartedAt(null)}>Clear timer</button></>}
+      </div>
+    </section>
     <section className="section-head"><div><div className="eyebrow">PATCH REGISTER</div><h2>Your farming runs</h2></div><div className="actions"><label className="outline import">↑ Import<input type="file" accept="application/json" onChange={restore}/></label><button className="primary small" onClick={()=>setModal(true)}>＋ Add patch</button></div></section>
     <nav className="filters">{['All',...CATEGORIES].map(c=><button key={c} className={filter===c?'filter active':'filter'} onClick={()=>setFilter(c)}>{c}</button>)}</nav>
     {!shown.length ? <section className="empty"><div>♧</div><h3>{patches.length?'No patches in this category':'Your ledger is waiting'}</h3><p>{patches.length?'Try another category or add a patch.':'Add the first patch you plant. It will be saved on this device.'}</p><button className="primary" onClick={()=>setModal(true)}>＋ Add your first patch</button></section> :
