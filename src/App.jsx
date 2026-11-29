@@ -33,10 +33,36 @@ export default function App() {
   const [filter,setFilter] = useState('All');
   const [activeTab,setActiveTab] = useState('farming');
   const [modal,setModal] = useState(false);
+  const [notificationPermission,setNotificationPermission] = useState(typeof Notification==='undefined' ? 'unsupported' : Notification.permission);
+  const [alertsEnabled,setAlertsEnabled] = useState(localStorage.getItem('gielinor-alerts-enabled')==='true');
   const [form,setForm] = useState(freshForm);
 
   useEffect(() => { const id=setInterval(()=>setNow(Date.now()),1000); return ()=>clearInterval(id); },[]);
   useEffect(() => { localStorage.setItem(KEY,JSON.stringify({patches,offset,birdhouseStartedAt})); },[patches,offset,birdhouseStartedAt]);
+  useEffect(() => { localStorage.setItem('gielinor-alerts-enabled',String(alertsEnabled)); },[alertsEnabled]);
+  useEffect(() => {
+    if (!alertsEnabled || notificationPermission !== 'granted' || typeof Notification === 'undefined') return;
+    let sent = {};
+    try { sent = JSON.parse(localStorage.getItem('gielinor-alerts-sent') || '{}'); } catch {}
+    const markSent = (key,title,body) => {
+      if (sent[key]) return;
+      new Notification(title,{body,icon:'/osrs-farming-tracker/icon.svg',tag:key});
+      sent[key] = true;
+    };
+    patches.forEach(p => {
+      const at = readyAt(p,offset);
+      if (at <= now) markSent('patch-'+p.id+'-'+at,'Farming patch ready',p.name+' ('+p.crop+') is ready to check.');
+    });
+    if (birdhouseStartedAt && now >= birdhouseStartedAt + 50*60000) markSent('birdhouse-'+birdhouseStartedAt,'Birdhouses ready','Your birdhouse run is ready to check.');
+    localStorage.setItem('gielinor-alerts-sent',JSON.stringify(sent));
+  },[now,patches,offset,birdhouseStartedAt,alertsEnabled,notificationPermission]);
+
+  async function enableAlerts() {
+    if (typeof Notification === 'undefined') { alert('This browser does not support notifications.'); return; }
+    const permission = Notification.permission === 'default' ? await Notification.requestPermission() : Notification.permission;
+    setNotificationPermission(permission);
+    setAlertsEnabled(permission === 'granted');
+  }
 
   const shown = patches.filter(p => filter==='All' || p.category===filter);
   const ready = patches.filter(p => readyAt(p,offset)<=now).length;
@@ -62,6 +88,7 @@ export default function App() {
 
   return <main className="shell">
     <header className="topbar"><div className="sigil">✦</div><div><div className="eyebrow">THE GIELINOR FIELD JOURNAL</div><h1>Farming Ledger</h1></div><div className="grow"/><button className="outline" onClick={backup}>↧ Backup</button></header>
+    <div className="alert-control"><span>{alertsEnabled && notificationPermission==='granted' ? '🔔 Alerts enabled' : '🔕 Notifications off'}</span><button className="outline" onClick={enableAlerts}>{alertsEnabled ? 'Refresh notification permission' : 'Enable notifications'}</button></div>
     <nav className="main-tabs" aria-label="Tracker sections">
       <button className={activeTab==='farming'?'main-tab active':'main-tab'} onClick={()=>setActiveTab('farming')}>♧ Farming runs</button>
       <button className={activeTab==='birdhouse'?'main-tab active':'main-tab'} onClick={()=>setActiveTab('birdhouse')}>⌂ Birdhouse runs</button>
