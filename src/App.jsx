@@ -31,6 +31,7 @@ export default function App() {
   const [birdhouseStartedAt,setBirdhouseStartedAt] = useState(saved.birdhouseStartedAt || null);
   const [now,setNow] = useState(Date.now());
   const [filter,setFilter] = useState('All');
+  const [activeTab,setActiveTab] = useState('farming');
   const [modal,setModal] = useState(false);
   const [form,setForm] = useState(freshForm);
 
@@ -61,9 +62,20 @@ export default function App() {
 
   return <main className="shell">
     <header className="topbar"><div className="sigil">✦</div><div><div className="eyebrow">THE GIELINOR FIELD JOURNAL</div><h1>Farming Ledger</h1></div><div className="grow"/><button className="outline" onClick={backup}>↧ Backup</button></header>
+    <nav className="main-tabs" aria-label="Tracker sections">
+      <button className={activeTab==='farming'?'main-tab active':'main-tab'} onClick={()=>setActiveTab('farming')}>♧ Farming runs</button>
+      <button className={activeTab==='birdhouse'?'main-tab active':'main-tab'} onClick={()=>setActiveTab('birdhouse')}>⌂ Birdhouse runs</button>
+    </nav>
+    {activeTab==='farming' && <>
     <section className="hero"><div className="hero-copy"><div className="eyebrow gold">YOUR PATCHES, AT A GLANCE</div><h2>Keep your crops<br/><em>growing.</em></h2><p>Track each patch, keep an eye on its growth, and plan your next farming run.</p><button className="primary" onClick={()=>setModal(true)}>＋ Add a patch</button></div><div className="hero-art" aria-hidden="true"><div className="sun"/><span className="plant">♣</span><span className="plant second">♣</span><div className="soil"/></div></section>
     <section className="stats"><div className="stat"><span>▦</span><div><b>{patches.length}</b><small>Tracked patches</small></div></div><div className="stat"><span>✦</span><div><b>{ready}</b><small>Ready to check</small></div></div><div className="stat"><span>◷</span><div><b>{patches.length-ready}</b><small>Still growing</small></div></div></section>
-    <section className="birdhouse-panel">
+    <section className="section-head"><div><div className="eyebrow">PATCH REGISTER</div><h2>Your farming runs</h2></div><div className="actions"><label className="outline import">↑ Import<input type="file" accept="application/json" onChange={restore}/></label><button className="primary small" onClick={()=>setModal(true)}>＋ Add patch</button></div></section>
+    <nav className="filters">{['All',...CATEGORIES].map(c=><button key={c} className={filter===c?'filter active':'filter'} onClick={()=>setFilter(c)}>{c}</button>)}</nav>
+    {!shown.length ? <section className="empty"><div>♧</div><h3>{patches.length?'No patches in this category':'Your ledger is waiting'}</h3><p>{patches.length?'Try another category or add a patch.':'Add the first patch you plant. It will be saved on this device.'}</p><button className="primary" onClick={()=>setModal(true)}>＋ Add your first patch</button></section> :
+    <section className="grid">{shown.map(p=>{const at=readyAt(p,offset),left=at-now,progress=Math.max(0,Math.min(100,100-left/(p.cycle*60000*p.stages)*100));return <article className="patch" key={p.id}><div className="patch-top"><span className="tag">{p.category}</span><button className="x" onClick={()=>setPatches(old=>old.filter(x=>x.id!==p.id))} aria-label="Remove patch">×</button></div><h3>{p.name}</h3><div className="crop">{p.crop}</div><div className="timer-label">{left<=0?'EXPECTED MATURE':'ESTIMATED TIME LEFT'}</div><div className={left<=0?'timer ready':'timer'}>{duration(left)}</div><div className="track"><div style={{width:progress+'%'}}/></div><div className="meta"><span>{p.cycle} min cycle · {p.stages} stages</span><span>{new Date(at).toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'})}</span></div>{p.note&&<p className="note">{p.note}</p>}<button className="harvest" onClick={()=>setPatches(old=>old.filter(x=>x.id!==p.id))}>{left<=0?'✓ Mark harvested':'Clear patch'}</button></article>})}</section>}
+    <section className="settings"><div><div className="eyebrow">GROWTH SETTINGS</div><h3>Growth tick offset</h3><p>Set the clock offset for your account to refine tick estimates. Crops advance on real-world growth ticks, not a simple countdown from planting.</p></div><label className="offset"><b>{offset} min</b><input type="range" min="-30" max="0" value={offset} onChange={e=>setOffset(Number(e.target.value))}/><small>0 min <span>30 min early</span></small></label></section>
+    </>}
+    {activeTab==='birdhouse' &&     <section className="birdhouse-panel">
       <div className="birdhouse-icon">♧</div>
       <div className="birdhouse-copy">
         <div className="eyebrow gold">HUNTER · FOSSIL ISLAND</div>
@@ -76,12 +88,7 @@ export default function App() {
         {!birdhouseStartedAt ? <button className="primary" onClick={()=>setBirdhouseStartedAt(Date.now())}>▶ Start run</button> :
           <><button className="primary" onClick={()=>setBirdhouseStartedAt(Date.now())}>↻ Start next run</button><button className="harvest" onClick={()=>setBirdhouseStartedAt(null)}>Clear timer</button></>}
       </div>
-    </section>
-    <section className="section-head"><div><div className="eyebrow">PATCH REGISTER</div><h2>Your farming runs</h2></div><div className="actions"><label className="outline import">↑ Import<input type="file" accept="application/json" onChange={restore}/></label><button className="primary small" onClick={()=>setModal(true)}>＋ Add patch</button></div></section>
-    <nav className="filters">{['All',...CATEGORIES].map(c=><button key={c} className={filter===c?'filter active':'filter'} onClick={()=>setFilter(c)}>{c}</button>)}</nav>
-    {!shown.length ? <section className="empty"><div>♧</div><h3>{patches.length?'No patches in this category':'Your ledger is waiting'}</h3><p>{patches.length?'Try another category or add a patch.':'Add the first patch you plant. It will be saved on this device.'}</p><button className="primary" onClick={()=>setModal(true)}>＋ Add your first patch</button></section> :
-    <section className="grid">{shown.map(p=>{const at=readyAt(p,offset),left=at-now,progress=Math.max(0,Math.min(100,100-left/(p.cycle*60000*p.stages)*100));return <article className="patch" key={p.id}><div className="patch-top"><span className="tag">{p.category}</span><button className="x" onClick={()=>setPatches(old=>old.filter(x=>x.id!==p.id))} aria-label="Remove patch">×</button></div><h3>{p.name}</h3><div className="crop">{p.crop}</div><div className="timer-label">{left<=0?'EXPECTED MATURE':'ESTIMATED TIME LEFT'}</div><div className={left<=0?'timer ready':'timer'}>{duration(left)}</div><div className="track"><div style={{width:progress+'%'}}/></div><div className="meta"><span>{p.cycle} min cycle · {p.stages} stages</span><span>{new Date(at).toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'})}</span></div>{p.note&&<p className="note">{p.note}</p>}<button className="harvest" onClick={()=>setPatches(old=>old.filter(x=>x.id!==p.id))}>{left<=0?'✓ Mark harvested':'Clear patch'}</button></article>})}</section>}
-    <section className="settings"><div><div className="eyebrow">GROWTH SETTINGS</div><h3>Growth tick offset</h3><p>Set the clock offset for your account to refine tick estimates. Crops advance on real-world growth ticks, not a simple countdown from planting.</p></div><label className="offset"><b>{offset} min</b><input type="range" min="-30" max="0" value={offset} onChange={e=>setOffset(Number(e.target.value))}/><small>0 min <span>30 min early</span></small></label></section>
+    </section>}
     <footer><span>✦ GIELINOR FARMING LEDGER</span><span>Saved automatically on this device · Export backups regularly</span></footer>
     {modal&&<div className="backdrop" onMouseDown={e=>{if(e.target===e.currentTarget)setModal(false)}}><form className="modal" onSubmit={add}><div className="modal-head"><div><div className="eyebrow gold">NEW ENTRY</div><h2>Plant a patch</h2></div><button type="button" className="x close" onClick={()=>setModal(false)}>×</button></div>
       <label>Patch location or nickname<input required value={form.name} onChange={e=>change('name',e.target.value)} placeholder="e.g. Catherby herb patch"/></label>
