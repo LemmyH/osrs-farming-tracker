@@ -7,3 +7,14 @@
 .directory-category{border:1px solid #59472d;background:#211c15;color:#b9a987;border-radius:4px;padding:8px 11px;font-size:11px}
 .directory-category.active{background:#6c512a;border-color:#c09a55;color:#fff0c8;box-shadow:inset 0 1px #d8b875}
 .directory-category:focus-visible{outline:2px solid #e3b75c;outline-offset:2px}
+
+.directory-location{display:flex;align-items:flex-start}
+.directory-location-copy{display:grid;gap:7px;min-width:0;flex:1}
+.plant-controls{display:flex;gap:7px;align-items:center;flex-wrap:wrap}
+.plant-controls select{flex:1;min-width:110px;background:#17140f;color:#eadbb8;border:1px solid #59472d;border-radius:4px;padding:8px;font-size:11px}
+.plant-button,.clear-plant{border:1px solid #b28b4b;background:#6c512a;color:#fff0c8;border-radius:4px;padding:8px 11px;font-size:10px;font-weight:700;white-space:nowrap}
+.clear-plant{background:#30271b;border-color:#66502e;color:#cbbb9c;align-self:center}
+.patch-countdown{font:500 13px 'DM Mono',monospace;color:#e6c47b}
+.patch-countdown.ready{color:#a9c47a}
+.directory-location.planted{align-items:center}
+@media(max-width:420px){.plant-controls{width:100%}.plant-controls select{min-width:0}.clear-plant{padding:7px}}
