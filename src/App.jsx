@@ -6,7 +6,7 @@ const CYCLES = [5,10,20,40,80,160,320,640];
 const CROP_OPTIONS = {
   'Allotment': {cycle:10,stages:4,items:['Potato','Onion','Cabbage','Tomato','Sweetcorn','Strawberry','Watermelon','Snape grass']},
   'Flower': {cycle:5,stages:4,items:['Marigold','Rosemary','Nasturtium','Woad','Limpwurt','White lily']},
-  'Herb': {cycle:20,stages:4,items:['Guam','Marrentill','Tarromin','Harralander','Ranarr','Toadflax','Irit','Avantoe','Kwuarm','Snapdragon','Cadantine','Lantadyme','Dwarf weed','Torstol']},
+  'Herb': {cycle:20,stages:4,firstStageMinutes:20,items:['Guam','Marrentill','Tarromin','Harralander','Ranarr','Toadflax','Irit','Avantoe','Kwuarm','Snapdragon','Cadantine','Lantadyme','Dwarf weed','Torstol']},
   'Hops': {cycle:10,stages:4,items:['Barley','Hammerstone hops','Asgarnian hops','Jute','Yanillian hops','Krandorian hops','Wildblood hops']},
   'Bush': {cycle:20,stages:8,items:['Redberries','Cadavaberries','Dwellberries','Jangerberries','White berries','Poison ivy']},
   'Tree': {cycle:40,items:['Oak','Willow','Maple','Yew','Magic'],cropTimings:{'Oak':{stages:4},'Willow':{stages:6},'Maple':{stages:8},'Yew':{stages:9,firstStageMinutes:5},'Magic':{stages:12}}},
