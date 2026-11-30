@@ -145,7 +145,8 @@ export default function App() {
   const [birdhouseRouteActive,setBirdhouseRouteActive] = useState(false);
   const [now,setNow] = useState(Date.now());
   const [filter,setFilter] = useState('All');
-  const [activeTab,setActiveTab] = useState('farming');
+  const [activeTab,setActiveTab] = useState('dashboard');
+  const [runStats,setRunStats] = useState(()=>{try{return JSON.parse(localStorage.getItem('gielinor-run-stats')||'{"started":{},"completed":{}}')}catch{return {started:{},completed:{}}}});
   const [directoryOpen,setDirectoryOpen] = useState(false);
   const [directorySearch,setDirectorySearch] = useState('');
   const [directoryCategory,setDirectoryCategory] = useState('Herb');
@@ -171,6 +172,7 @@ export default function App() {
 
   useEffect(() => { const id=setInterval(()=>setNow(Date.now()),1000); return ()=>clearInterval(id); },[]);
   useEffect(() => { localStorage.setItem(KEY,JSON.stringify({patches,offset,birdhouseStartedAt})); },[patches,offset,birdhouseStartedAt]);
+  useEffect(() => { localStorage.setItem('gielinor-run-stats',JSON.stringify(runStats)); },[runStats]);
   useEffect(() => { localStorage.setItem('gielinor-account-profile',JSON.stringify(accountProfile)); },[accountProfile]);
   useEffect(() => { localStorage.setItem('gielinor-birdhouse-route-done',JSON.stringify(birdhouseRouteDone)); },[birdhouseRouteDone]);
   useEffect(() => { localStorage.setItem('gielinor-planted-locations',JSON.stringify(plantedLocations)); },[plantedLocations]);
@@ -205,6 +207,22 @@ export default function App() {
     setAlertsEnabled(permission === 'granted');
   }
 
+  function startTrackedRun(type) {
+    setRunStats(old=>({...old,started:{...old.started,[type]:(old.started?.[type]||0)+1}}));
+  }
+  function toggleTrackedStop(type,place,route,current,setter,enabledPlaces=null) {
+    const next={...current,[place]:!current[place]};
+    setter(next);
+    const required=route.filter(stop=>!enabledPlaces || enabledPlaces[stop.place]!==false);
+    if(required.length && required.every(stop=>next[stop.place])) {
+      setRunStats(old=>({...old,completed:{...old.completed,[type]:(old.completed?.[type]||0)+1}}));
+    }
+  }
+  const plantedEntries=Object.entries(plantedLocations).filter(([,entry])=>entry && typeof entry==='object');
+  const readyPatchCount=plantedEntries.filter(([id,entry])=>estimatedReadyAt(entry.plantedAt,id.split('::')[0],entry.crop)<=now).length;
+  const startedRunCount=Object.values(runStats.started||{}).reduce((a,b)=>a+b,0);
+  const completedRunCount=Object.values(runStats.completed||{}).reduce((a,b)=>a+b,0);
+  const runLabels={herb:'Herb',tree:'Tree',fruitTree:'Fruit tree',birdhouse:'Birdhouse'};
   const shown = patches.filter(p => filter==='All' || p.category===filter);
   const ready = patches.filter(p => readyAt(p,offset)<=now).length;
   const change = (k,v) => setForm(f => ({...f,[k]:v}));
@@ -231,9 +249,27 @@ export default function App() {
     <header className="topbar"><div className="sigil">✦</div><div><div className="eyebrow">THE GIELINOR FIELD JOURNAL</div><h1>Farming Ledger</h1></div><div className="grow"/><button className="outline" onClick={backup}>↧ Backup</button></header>
     <div className="alert-control"><span>{alertsEnabled && notificationPermission==='granted' ? '🔔 Alerts enabled' : '🔕 Notifications off'}</span><button className="outline" onClick={enableAlerts}>{alertsEnabled ? 'Refresh notification permission' : 'Enable notifications'}</button></div>
     <nav className="main-tabs" aria-label="Tracker sections">
+      <button className={activeTab==='dashboard'?'main-tab active':'main-tab'} onClick={()=>setActiveTab('dashboard')}>✦ Overview</button>
       <button className={activeTab==='farming'?'main-tab active':'main-tab'} onClick={()=>setActiveTab('farming')}>♧ Farming runs</button>
       <button className={activeTab==='birdhouse'?'main-tab active':'main-tab'} onClick={()=>setActiveTab('birdhouse')}>⌂ Birdhouse runs</button>
     </nav>
+    {activeTab==='dashboard' && <section className="directory dashboard-panel">
+      <div className="eyebrow gold">YOUR FARMING JOURNEY</div><h2>Farming overview</h2>
+      <p className="directory-help">A live summary from activity already recorded in your tracker. No harvest forms or manual logging.</p>
+      <div className="dashboard-stats">
+        <div className="dashboard-stat"><span>Farming level</span><strong>{accountProfile.farmingLevel||1}<small> / 99</small></strong></div>
+        <div className="dashboard-stat"><span>Growing patches</span><strong>{plantedEntries.length}</strong></div>
+        <div className="dashboard-stat"><span>Ready to check</span><strong>{readyPatchCount}</strong></div>
+        <div className="dashboard-stat"><span>Runs started</span><strong>{startedRunCount}</strong></div>
+        <div className="dashboard-stat"><span>Runs completed</span><strong>{completedRunCount}</strong></div>
+        <div className="dashboard-stat"><span>Birdhouse timer</span><strong className="dashboard-timer">{birdhouseStartedAt?duration(Math.max(0,50*60000-(now-birdhouseStartedAt))):'—'}</strong></div>
+      </div>
+      <h3 className="dashboard-subtitle">Run breakdown</h3>
+      <div className="dashboard-breakdown">{Object.entries(runLabels).map(([key,label])=><div key={key}><span>{label}</span><b>{runStats.completed?.[key]||0} completed <small>· {runStats.started?.[key]||0} started</small></b></div>)}</div>
+      <h3 className="dashboard-subtitle">Patches needing attention</h3>
+      {plantedEntries.length===0?<p className="directory-help">No active patch timers yet. Plant a crop in Farming Runs and it will appear here.</p>:<div className="dashboard-breakdown">{plantedEntries.sort((a,b)=>estimatedReadyAt(a[1].plantedAt,a[0].split('::')[0],a[1].crop)-estimatedReadyAt(b[1].plantedAt,b[0].split('::')[0],b[1].crop)).map(([id,entry])=>{const readyAt=estimatedReadyAt(entry.plantedAt,id.split('::')[0],entry.crop);return <div key={id}><span>{entry.location} · {entry.crop}</span><b>{readyAt<=now?'Ready to check':duration(readyAt-now)}</b></div>})}</div>}
+      <p className="directory-source">Run totals start counting from this update onwards. A run is counted as completed when every enabled stop in its checklist is marked done. Farming XP and harvest quantities are not estimated yet because actual yields and crop outcomes vary.</p>
+    </section>}
     {activeTab==='farming' && <>
     <section className="directory-launch"><div><div className="eyebrow">PATCH LIBRARY</div><h2>Choose a patch type</h2><p>Select a category, then tap each location as you plant there.</p></div></section>
     <details className="directory profile-panel">
@@ -267,11 +303,11 @@ export default function App() {
     {directoryCategory==='Herb' && <details className="directory herb-route-panel">
       <summary className="profile-summary"><span><span className="eyebrow gold">HERB RUN COMPANION</span><strong>10-patch herb route</strong><small>Route checklist and teleport guidance</small></span><span className="profile-chevron">⌄</span></summary><div className="profile-content">
       <p className="directory-help">Start a run, switch off any patches you have not unlocked, then mark each patch as harvested as you visit it. Suggested teleports are shown for every stop.</p>
-      <div className="herb-route-actions"><button className="primary" onClick={()=>{setHerbRouteDone({});setHerbRouteActive(true);}}>▶ Start herb run</button><button className="outline" onClick={()=>{setHerbRouteDone({});setHerbRouteActive(false);}}>Reset checklist</button></div>
+      <div className="herb-route-actions"><button className="primary" onClick={()=>{setHerbRouteDone({});setHerbRouteActive(true);startTrackedRun('herb');}}>▶ Start herb run</button><button className="outline" onClick={()=>{setHerbRouteDone({});setHerbRouteActive(false);}}>Reset checklist</button></div>
       <div className="herb-route-list">{HERB_ROUTE.map((stop,index)=>{const id='Herb::'+stop.place;const enabled=herbRouteEnabled[stop.place]!==false;const done=!!herbRouteDone[stop.place];return <div key={stop.place} className={done?'herb-route-stop done':'herb-route-stop'}>
         <label className="herb-route-enable"><input type="checkbox" checked={enabled} onChange={e=>setHerbRouteEnabled(old=>({...old,[stop.place]:e.target.checked}))}/></label>
         <span className="herb-route-number">{index+1}</span><div className="herb-route-copy"><b>{stop.place}</b><small>Teleport: {stop.teleport}</small></div>
-        {herbRouteActive && enabled && <button className={done?'harvest':'plant-button'} onClick={()=>setHerbRouteDone(old=>({...old,[stop.place]:!old[stop.place]}))}>{done?'✓ Harvested':'Mark done'}</button>}
+        {herbRouteActive && enabled && <button className={done?'harvest':'plant-button'} onClick={()=>toggleTrackedStop('herb',stop.place,HERB_ROUTE,herbRouteDone,setHerbRouteDone,herbRouteEnabled)}>{done?'✓ Harvested':'Mark done'}</button>}
       </div>})}</div>
       {herbRouteActive && <p className="directory-help"><b>{HERB_ROUTE.filter(x=>herbRouteEnabled[x.place]!==false && !herbRouteDone[x.place]).length===0?'Herb run complete!': 'Next patch: '+(HERB_ROUTE.find(x=>herbRouteEnabled[x.place]!==false && !herbRouteDone[x.place])?.place || '—')}</b> · {HERB_ROUTE.filter(x=>herbRouteEnabled[x.place]!==false && herbRouteDone[x.place]).length} of {HERB_ROUTE.filter(x=>herbRouteEnabled[x.place]!==false).length} patches harvested</p>}
       </div>
@@ -280,16 +316,16 @@ export default function App() {
     {directoryCategory==='Tree' && <details className="directory herb-route-panel">
       <summary className="profile-summary"><span><span className="eyebrow gold">TREE RUN COMPANION</span><strong>6-patch tree route</strong><small>Route checklist and teleport guidance</small></span><span className="profile-chevron">⌄</span></summary><div className="profile-content">
       <p className="directory-help">Start a run, switch off patches you have not unlocked, and mark each stop complete as you check your trees.</p>
-      <div className="herb-route-actions"><button className="primary" onClick={()=>{setTreeRouteDone({});setTreeRouteActive(true);}}>▶ Start tree run</button><button className="outline" onClick={()=>{setTreeRouteDone({});setTreeRouteActive(false);}}>Reset checklist</button></div>
-      <div className="herb-route-list">{TREE_ROUTE.map((stop,index)=>{const enabled=treeRouteEnabled[stop.place]!==false;const done=!!treeRouteDone[stop.place];return <div key={stop.place} className={done?'herb-route-stop done':'herb-route-stop'}><label className="herb-route-enable"><input type="checkbox" checked={enabled} onChange={e=>setTreeRouteEnabled(old=>({...old,[stop.place]:e.target.checked}))}/></label><span className="herb-route-number">{index+1}</span><div className="herb-route-copy"><b>{stop.place}</b><small>Teleport: {stop.teleport}</small></div>{treeRouteActive&&enabled&&<button className={done?'harvest':'plant-button'} onClick={()=>setTreeRouteDone(old=>({...old,[stop.place]:!old[stop.place]}))}>{done?'✓ Checked':'Mark done'}</button>}</div>})}</div>
+      <div className="herb-route-actions"><button className="primary" onClick={()=>{setTreeRouteDone({});setTreeRouteActive(true);startTrackedRun('tree');}}>▶ Start tree run</button><button className="outline" onClick={()=>{setTreeRouteDone({});setTreeRouteActive(false);}}>Reset checklist</button></div>
+      <div className="herb-route-list">{TREE_ROUTE.map((stop,index)=>{const enabled=treeRouteEnabled[stop.place]!==false;const done=!!treeRouteDone[stop.place];return <div key={stop.place} className={done?'herb-route-stop done':'herb-route-stop'}><label className="herb-route-enable"><input type="checkbox" checked={enabled} onChange={e=>setTreeRouteEnabled(old=>({...old,[stop.place]:e.target.checked}))}/></label><span className="herb-route-number">{index+1}</span><div className="herb-route-copy"><b>{stop.place}</b><small>Teleport: {stop.teleport}</small></div>{treeRouteActive&&enabled&&<button className={done?'harvest':'plant-button'} onClick={()=>toggleTrackedStop('tree',stop.place,TREE_ROUTE,treeRouteDone,setTreeRouteDone,treeRouteEnabled)}>{done?'✓ Checked':'Mark done'}</button>}</div>})}</div>
       {treeRouteActive&&<p className="directory-help"><b>{TREE_ROUTE.filter(x=>treeRouteEnabled[x.place]!==false&&!treeRouteDone[x.place]).length===0?'Tree run complete!':'Next stop: '+(TREE_ROUTE.find(x=>treeRouteEnabled[x.place]!==false&&!treeRouteDone[x.place])?.place||'—')}</b> · {TREE_ROUTE.filter(x=>treeRouteEnabled[x.place]!==false&&treeRouteDone[x.place]).length} of {TREE_ROUTE.filter(x=>treeRouteEnabled[x.place]!==false).length} patches checked</p>}
       </div>
     </details>}
     {directoryCategory==='Fruit tree' && <details className="directory herb-route-panel">
       <summary className="profile-summary"><span><span className="eyebrow gold">FRUIT TREE RUN COMPANION</span><strong>7-patch fruit tree route</strong><small>Route checklist and teleport guidance</small></span><span className="profile-chevron">⌄</span></summary><div className="profile-content">
       <p className="directory-help">Start a run, disable any patches you cannot access, and mark each stop complete as you check your fruit trees.</p>
-      <div className="herb-route-actions"><button className="primary" onClick={()=>{setFruitRouteDone({});setFruitRouteActive(true);}}>▶ Start fruit tree run</button><button className="outline" onClick={()=>{setFruitRouteDone({});setFruitRouteActive(false);}}>Reset checklist</button></div>
-      <div className="herb-route-list">{FRUIT_TREE_ROUTE.map((stop,index)=>{const enabled=fruitRouteEnabled[stop.place]!==false;const done=!!fruitRouteDone[stop.place];return <div key={stop.place} className={done?'herb-route-stop done':'herb-route-stop'}><label className="herb-route-enable"><input type="checkbox" checked={enabled} onChange={e=>setFruitRouteEnabled(old=>({...old,[stop.place]:e.target.checked}))}/></label><span className="herb-route-number">{index+1}</span><div className="herb-route-copy"><b>{stop.place}</b><small>Teleport: {stop.teleport}</small></div>{fruitRouteActive&&enabled&&<button className={done?'harvest':'plant-button'} onClick={()=>setFruitRouteDone(old=>({...old,[stop.place]:!old[stop.place]}))}>{done?'✓ Checked':'Mark done'}</button>}</div>})}</div>
+      <div className="herb-route-actions"><button className="primary" onClick={()=>{setFruitRouteDone({});setFruitRouteActive(true);startTrackedRun('fruitTree');}}>▶ Start fruit tree run</button><button className="outline" onClick={()=>{setFruitRouteDone({});setFruitRouteActive(false);}}>Reset checklist</button></div>
+      <div className="herb-route-list">{FRUIT_TREE_ROUTE.map((stop,index)=>{const enabled=fruitRouteEnabled[stop.place]!==false;const done=!!fruitRouteDone[stop.place];return <div key={stop.place} className={done?'herb-route-stop done':'herb-route-stop'}><label className="herb-route-enable"><input type="checkbox" checked={enabled} onChange={e=>setFruitRouteEnabled(old=>({...old,[stop.place]:e.target.checked}))}/></label><span className="herb-route-number">{index+1}</span><div className="herb-route-copy"><b>{stop.place}</b><small>Teleport: {stop.teleport}</small></div>{fruitRouteActive&&enabled&&<button className={done?'harvest':'plant-button'} onClick={()=>toggleTrackedStop('fruitTree',stop.place,FRUIT_TREE_ROUTE,fruitRouteDone,setFruitRouteDone,fruitRouteEnabled)}>{done?'✓ Checked':'Mark done'}</button>}</div>})}</div>
       {fruitRouteActive&&<p className="directory-help"><b>{FRUIT_TREE_ROUTE.filter(x=>fruitRouteEnabled[x.place]!==false&&!fruitRouteDone[x.place]).length===0?'Fruit tree run complete!':'Next stop: '+(FRUIT_TREE_ROUTE.find(x=>fruitRouteEnabled[x.place]!==false&&!fruitRouteDone[x.place])?.place||'—')}</b> · {FRUIT_TREE_ROUTE.filter(x=>fruitRouteEnabled[x.place]!==false&&fruitRouteDone[x.place]).length} of {FRUIT_TREE_ROUTE.filter(x=>fruitRouteEnabled[x.place]!==false).length} patches checked</p>}
       </div>
     </details>}
@@ -313,9 +349,9 @@ export default function App() {
     <section className="directory herb-route-panel birdhouse-route-panel">
       <div className="eyebrow gold">FOSSIL ISLAND ROUTE COMPANION</div><h2>4-stop birdhouse route</h2>
       <p className="directory-help">The recommended loop is Verdant Valley north, Verdant Valley south, Mushroom Meadow, then Tar Swamp. Tick off each trap as you empty it and place the next birdhouse.</p>
-      <div className="herb-route-actions"><button className="primary" onClick={()=>{setBirdhouseRouteDone({});setBirdhouseRouteActive(true);}}>▶ Start checklist</button><button className="outline" onClick={()=>{setBirdhouseRouteDone({});setBirdhouseRouteActive(false);}}>Reset checklist</button></div>
+      <div className="herb-route-actions"><button className="primary" onClick={()=>{setBirdhouseRouteDone({});setBirdhouseRouteActive(true);startTrackedRun('birdhouse');}}>▶ Start checklist</button><button className="outline" onClick={()=>{setBirdhouseRouteDone({});setBirdhouseRouteActive(false);}}>Reset checklist</button></div>
       <div className="birdhouse-route-prep"><b>Getting there:</b> Use a Digsite pendant to reach Fossil Island, then the House on the Hill mushtree to Verdant Valley. Use the mushtree again to reach Mushroom Meadow for stop 3.</div>
-      <div className="herb-route-list">{BIRDHOUSE_ROUTE.map((stop,index)=>{const done=!!birdhouseRouteDone[stop.place];return <div key={stop.place} className={done?'herb-route-stop done':'herb-route-stop'}><span className="herb-route-number">{index+1}</span><div className="herb-route-copy"><b>{stop.place}</b><small>{stop.detail}</small></div>{birdhouseRouteActive&&<button className={done?'harvest':'plant-button'} onClick={()=>setBirdhouseRouteDone(old=>({...old,[stop.place]:!old[stop.place]}))}>{done?'✓ Checked':'Mark done'}</button>}</div>})}</div>
+      <div className="herb-route-list">{BIRDHOUSE_ROUTE.map((stop,index)=>{const done=!!birdhouseRouteDone[stop.place];return <div key={stop.place} className={done?'herb-route-stop done':'herb-route-stop'}><span className="herb-route-number">{index+1}</span><div className="herb-route-copy"><b>{stop.place}</b><small>{stop.detail}</small></div>{birdhouseRouteActive&&<button className={done?'harvest':'plant-button'} onClick={()=>toggleTrackedStop('birdhouse',stop.place,BIRDHOUSE_ROUTE,birdhouseRouteDone,setBirdhouseRouteDone)}>{done?'✓ Checked':'Mark done'}</button>}</div>})}</div>
       {birdhouseRouteActive&&<p className="directory-help"><b>{BIRDHOUSE_ROUTE.filter(x=>!birdhouseRouteDone[x.place]).length===0?'Birdhouse run complete!':'Next stop: '+(BIRDHOUSE_ROUTE.find(x=>!birdhouseRouteDone[x.place])?.place||'—')}</b> · {BIRDHOUSE_ROUTE.filter(x=>birdhouseRouteDone[x.place]).length} of 4 traps checked</p>}
       <p className="directory-source">Tip: Bring four logs or pre-made birdhouses, seeds, a hammer and chisel if crafting on the route. An extra clockwork lets you build the next birdhouse while running between traps. Bone Voyage and unlocked mushtree destinations are needed for this established loop.</p>
     </section>
