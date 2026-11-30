@@ -4,15 +4,15 @@ const CATEGORIES = ['Allotment','Flower','Herb','Hops','Bush','Tree','Fruit tree
 const CYCLES = [5,10,20,40,80,160,320,640];
 
 const CROP_OPTIONS = {
-  'Allotment': {cycle:10,stages:4,items:['Potato','Onion','Cabbage','Tomato','Sweetcorn','Strawberry','Watermelon','Snape grass']},
+  'Allotment': {cycle:10,stages:4,items:['Potato','Onion','Cabbage','Tomato','Sweetcorn','Strawberry','Watermelon','Snape grass'],cropTimings:{'Sweetcorn':{stages:6},'Strawberry':{stages:6},'Watermelon':{stages:8},'Snape grass':{stages:7}}},
   'Flower': {cycle:5,stages:4,items:['Marigold','Rosemary','Nasturtium','Woad','Limpwurt','White lily']},
-  'Herb': {cycle:20,stages:4,firstStageMinutes:20,items:['Guam','Marrentill','Tarromin','Harralander','Ranarr','Toadflax','Irit','Avantoe','Kwuarm','Snapdragon','Cadantine','Lantadyme','Dwarf weed','Torstol']},
-  'Hops': {cycle:10,stages:4,items:['Barley','Hammerstone hops','Asgarnian hops','Jute','Yanillian hops','Krandorian hops','Wildblood hops']},
-  'Bush': {cycle:20,stages:8,items:['Redberries','Cadavaberries','Dwellberries','Jangerberries','White berries','Poison ivy']},
-  'Tree': {cycle:40,items:['Oak','Willow','Maple','Yew','Magic'],cropTimings:{'Oak':{stages:4},'Willow':{stages:6},'Maple':{stages:8},'Yew':{stages:9,firstStageMinutes:5},'Magic':{stages:12}}},
+  'Herb': {cycle:20,stages:4,items:['Guam','Marrentill','Tarromin','Harralander','Ranarr','Toadflax','Irit','Avantoe','Kwuarm','Snapdragon','Cadantine','Lantadyme','Dwarf weed','Torstol']},
+  'Hops': {cycle:10,stages:4,items:['Barley','Hammerstone hops','Asgarnian hops','Jute','Yanillian hops','Krandorian hops','Wildblood hops'],cropTimings:{'Asgarnian hops':{stages:5},'Jute':{stages:5},'Yanillian hops':{stages:6},'Krandorian hops':{stages:7},'Wildblood hops':{stages:8}}},
+  'Bush': {cycle:20,stages:5,items:['Redberries','Cadavaberries','Dwellberries','Jangerberries','White berries','Poison ivy'],cropTimings:{'Cadavaberries':{stages:6},'Dwellberries':{stages:7},'Jangerberries':{stages:8},'White berries':{stages:8},'Poison ivy':{stages:8}}},
+  'Tree': {cycle:40,stages:4,items:['Oak','Willow','Maple','Yew','Magic'],cropTimings:{'Willow':{stages:6},'Maple':{stages:8},'Yew':{stages:9,firstStageMinutes:5},'Magic':{stages:12}}},
   'Fruit tree': {cycle:160,stages:6,items:['Apple','Banana','Orange','Curry','Pineapple','Papaya','Palm','Dragonfruit']},
   'Spirit tree': {cycle:320,stages:12,items:['Spirit tree']},
-  'Hardwood tree': {cycle:640,items:['Teak','Mahogany','Camphor','Ironwood','Rosewood'],cropTimings:{'Teak':{stages:7},'Mahogany':{stages:8},'Camphor':{stages:8},'Ironwood':{stages:8},'Rosewood':{stages:10}}},
+  'Hardwood tree': {cycle:640,stages:7,items:['Teak','Mahogany','Camphor','Ironwood','Rosewood'],cropTimings:{'Mahogany':{stages:8},'Camphor':{stages:8},'Ironwood':{stages:8},'Rosewood':{stages:10}}},
   'Cactus': {cycle:80,stages:7,items:['Cactus']},
   'Potato cactus': {cycle:10,stages:7,items:['Potato cactus']},
   'Seaweed': {cycle:10,stages:4,items:['Giant seaweed']},
@@ -21,10 +21,10 @@ const CROP_OPTIONS = {
   'Calquat': {cycle:160,stages:8,items:['Calquat']},
   'Grape': {cycle:5,stages:7,items:['Grapes']},
   'Hespori': {cycle:640,stages:3,items:['Hespori']},
-  'Anima': {cycle:640,stages:6,items:['Attas','Iasor','Kronos']},
+  'Anima': {cycle:640,stages:8,items:['Attas','Iasor','Kronos']},
   'Celastrus': {cycle:160,stages:5,items:['Celastrus']},
   'Redwood': {cycle:640,stages:10,items:['Redwood']},
-  'Coral nursery': {cycle:40,stages:6,items:['Elkhorn coral','Pillar coral','Umbral coral']},
+  'Coral nursery': {cycle:40,stages:4,items:['Elkhorn coral','Pillar coral','Umbral coral']},
   'Quest patches': {cycle:20,stages:4,items:['Quest crop']},
   'Activity patches': {cycle:10,stages:4,items:['Activity crop']}
 };
@@ -34,10 +34,10 @@ function cropTiming(category,crop) {
 }
 function estimatedReadyAt(plantedAt,category,crop) {
   const timing=cropTiming(category,crop);
-  if (timing.firstStageMinutes) return plantedAt + (timing.firstStageMinutes + (timing.stages-1)*timing.cycle)*60000;
-  const cycle=timing.cycle*60000;
-  const firstTick=(Math.floor(plantedAt/cycle)+1)*cycle;
-  return firstTick+(timing.stages-1)*cycle;
+  const minutes=timing.firstStageMinutes
+    ? timing.firstStageMinutes+(timing.stages-1)*timing.cycle
+    : timing.stages*timing.cycle;
+  return plantedAt+minutes*60000;
 }
 
 const PATCH_DIRECTORY = [
