@@ -3,29 +3,28 @@ import React, { useEffect, useMemo, useState } from 'react';
 const CATEGORIES = ['Allotment','Flower','Herb','Hops','Bush','Tree','Fruit tree','Hardwood tree','Spirit tree','Cactus','Belladonna','Seaweed','Mushroom','Calquat','Celastrus','Crystal tree','Redwood','Anima','Hespori','Other'];
 const CYCLES = [5,10,20,40,80,160,320,640];
 const PATCH_DIRECTORY = [
-  {type:'Allotment / Flower / Herb',places:['South of Falador','West of Port Phasmatys','North of Catherby','North of Ardougne','South-west Hosidius','Ortus Farm (Varlamore)'],req:'No special unlock for the standard patches'},
-  {type:'Allotment / Flower',places:['Farming Guild','Prifddinas'],req:'Farming Guild: 45 Farming; Prifddinas: Song of the Elves'},
-  {type:'Herb',places:['Troll Stronghold roof','Weiss','Farming Guild','Harmony Island'],req:'Troll Stronghold: My Arm’s Big Adventure; Weiss: Making Friends with My Arm and Fire of Nourishment; Farming Guild: 65 Farming; Harmony Island: Elite Morytania Diary'},
-  {type:'Hops',places:['North of Lumbridge','North of McGrubor’s Wood','Yanille','Entrana','Aldarin'],req:'Some nearby teleports require diaries or quests; patch access varies by location'},
-  {type:'Bush',places:['West of Champions’ Guild','Rimmington','South of Ardougne','South-west Etceteria','Farming Guild'],req:'Farming Guild: 45 Farming'},
-  {type:'Tree',places:['West of Lumbridge Castle','Varrock Castle courtyard','Falador Park','Taverley','Gnome Stronghold','Farming Guild'],req:'Farming Guild: 65 Farming'},
-  {type:'Fruit tree',places:['Tree Gnome Stronghold','East of Catherby','Tree Gnome Village maze','North of Brimhaven','Lletya','Farming Guild'],req:'Farming Guild: 85 Farming; Lletya: Song of the Elves'},
-  {type:'Spirit tree',places:['South-east Etceteria','East of Port Sarim','North of Brimhaven','South-west Hosidius','Farming Guild'],req:'Planting limits: 83 Farming for one, 91 for two, 99 for unlimited; Farming Guild location: 85 Farming'},
-  {type:'Seaweed',places:['Underwater, Fossil Island (2 patches)'],req:'23 Farming; Fossil Island access; underwater route requires 74 Agility shortcut or alternative boat route'},
-  {type:'Grape',places:['Hosidius Vinery (12 patches)'],req:'36 Farming; Tithe Farm teleport requires entering the minigame area once'},
-  {type:'Mushroom',places:['West of Canifis'],req:'53 Farming'},
-  {type:'Belladonna',places:['Draynor Manor'],req:'63 Farming'},
-  {type:'Hespori',places:['Farming Guild'],req:'65 Farming'},
-  {type:'Anima',places:['Farming Guild'],req:'76 Farming'},
-  {type:'Hardwood tree',places:['Fossil Island Mushroom Forest (3 patches)','Locus Oasis'],req:'35 Farming for teak / 55 for mahogany; Locus Oasis requires The Ribbiting Tale of a Lily Pad Labour Dispute'},
-  {type:'Calquat',places:['North of Tai Bwo Wannai'],req:'72 Farming'},
-  {type:'Crystal tree',places:['Prifddinas'],req:'74 Farming; Song of the Elves'},
-  {type:'Celastrus',places:['Farming Guild'],req:'85 Farming'},
-  {type:'Redwood',places:['Farming Guild'],req:'90 Farming'},
-  {type:'Cactus',places:['Al Kharid','Farming Guild'],req:'55 Farming for cactus; 64 for potato cactus; Farming Guild location: 65 Farming'},
-  {type:'Coral nursery',places:['Coral Nurseries (Elkhorn, Pillar and Umbral)'],req:'28 / 52 / 77 Farming by nursery; Troubled Tortugans required'},
-  {type:'Activity',places:['Tithe Farm patches','Chambers of Xeric herb patch','Managing Miscellania herb / flax patches'],req:'Activity-specific access; some are not normal player-managed farming patches'},
-  {type:'Quest patch',places:['Unferth’s patch — Burthorpe','Magic beans — Taverley','Kelda hops — Keldagrim','Elder cadantine — Lletya','Enriched snapdragon — White Knights’ Castle'],req:'Quest-specific: A Tail of Two Cats; Grim Tales; Forgettable Tale…; Song of the Elves; While Guthix Sleeps'}
+  {category:'Allotment',locations:[['South of Falador','2 allotment patches'],['West of Port Phasmatys','2 allotment patches'],['North of Catherby','2 allotment patches'],['North of Ardougne','2 allotment patches'],['South-west Hosidius','2 allotment patches'],['Prifddinas','2 allotment patches · Song of the Elves'],['Ortus Farm','2 allotment patches · Varlamore'],['Harmony Island','1 allotment patch · The Great Brain Robbery']]},
+  {category:'Flower',locations:[['South of Falador',''],['West of Port Phasmatys',''],['North of Catherby',''],['North of Ardougne',''],['South-west Hosidius',''],['Prifddinas','Song of the Elves'],['Ortus Farm','Varlamore'],['Kastori','Varlamore'] ]},
+  {category:'Herb',locations:[['South of Falador',''],['West of Port Phasmatys',''],['North of Catherby',''],['North of Ardougne',''],['South-west Hosidius',''],['Troll Stronghold roof',"My Arm’s Big Adventure"],['Weiss','Making Friends with My Arm + Fire of Nourishment'],['Harmony Island','Elite Morytania Diary'],['Farming Guild','65 Farming'],['Ortus Farm','Varlamore · Champion rank makes herb patch disease-free']]},
+  {category:'Hops',locations:[['North of Lumbridge',''],['North of McGrubor’s Wood',''],['Yanille',''],['Entrana',''],['Keldagrim','Kelda quest patch is separate']]},
+  {category:'Bush',locations:[['West of Champions’ Guild',''],['Rimmington',''],['South of Ardougne',''],['South-west Etceteria',''],['Farming Guild','45 Farming']]},
+  {category:'Tree',locations:[['West of Lumbridge Castle',''],['Varrock Castle courtyard',''],['Falador Park',''],['Taverley',''],['Tree Gnome Stronghold',''],['Farming Guild','65 Farming']]},
+  {category:'Fruit tree',locations:[['Tree Gnome Stronghold',''],['East of Catherby',''],['Tree Gnome Village maze',''],['North of Brimhaven',''],['Lletya','Song of the Elves'],['Farming Guild','85 Farming']]},
+  {category:'Spirit tree',locations:[['South-east Etceteria','Planting limits apply by Farming level'],['East of Port Sarim','Planting limits apply by Farming level'],['North of Brimhaven','Planting limits apply by Farming level'],['South-west Hosidius','Planting limits apply by Farming level'],['Farming Guild','85 Farming to access north section']]},
+  {category:'Hardwood tree',locations:[['Fossil Island Mushroom Forest · 1','Fossil Island'],['Fossil Island Mushroom Forest · 2','Fossil Island'],['Fossil Island Mushroom Forest · 3','Fossil Island'],['Locus Oasis','The Ribbiting Tale of a Lily Pad Labour Dispute']]},
+  {category:'Cactus',locations:[['Al Kharid',''],['Farming Guild','65 Farming']]},
+  {category:'Seaweed',locations:[['Fossil Island underwater · 1','23 Farming · Fossil Island access'],['Fossil Island underwater · 2','23 Farming · Fossil Island access']]},
+  {category:'Mushroom',locations:[['West of Canifis','53 Farming']]},
+  {category:'Belladonna',locations:[['Draynor Manor','63 Farming']]},
+  {category:'Calquat',locations:[['North of Tai Bwo Wannai','72 Farming']]},
+  {category:'Grape',locations:Array.from({length:12},(_,i)=>['Hosidius Vinery · '+(i+1),'36 Farming'])},
+  {category:'Hespori',locations:[['Farming Guild · Hespori patch','65 Farming']]},
+  {category:'Anima',locations:[['Farming Guild · Anima patch','76 Farming']]},
+  {category:'Celastrus',locations:[['Farming Guild','85 Farming']]},
+  {category:'Redwood',locations:[['Farming Guild','90 Farming']]},
+  {category:'Coral nursery',locations:[['Elkhorn nursery','28 Farming · Troubled Tortugans'],['Pillar nursery','52 Farming · Troubled Tortugans'],['Umbral nursery','77 Farming · Troubled Tortugans']]},
+  {category:'Quest patches',locations:[['Unferth’s patch · Burthorpe','A Tail of Two Cats'],['Magic beans · Taverley','Grim Tales'],['Kelda hops · Keldagrim','Forgettable Tale…'],['Elder cadantine · Lletya','Song of the Elves'],['Enriched snapdragon · White Knights’ Castle','While Guthix Sleeps']]},
+  {category:'Activity patches',locations:[['Tithe Farm','Minigame patches'],['Chambers of Xeric herb patch','Raid-only patch'],['Managing Miscellania herb patch','Can only be raked'],['Managing Miscellania flax patch','Can only be raked']]}
 ];
 const KEY = 'gielinor-farming-ledger-v1';
 const freshForm = () => ({ name:'', category:'Herb', crop:'', cycle:20, stages:4, plantedAt:new Date().toISOString().slice(0,16), note:'' });
@@ -59,6 +58,8 @@ export default function App() {
   const [activeTab,setActiveTab] = useState('farming');
   const [directoryOpen,setDirectoryOpen] = useState(false);
   const [directorySearch,setDirectorySearch] = useState('');
+  const [directoryCategory,setDirectoryCategory] = useState('Herb');
+  const [plantedLocations,setPlantedLocations] = useState(()=>{try{return JSON.parse(localStorage.getItem('gielinor-planted-locations')||'{}')}catch{return {}}});
   const [modal,setModal] = useState(false);
   const [notificationPermission,setNotificationPermission] = useState(typeof Notification==='undefined' ? 'unsupported' : Notification.permission);
   const [alertsEnabled,setAlertsEnabled] = useState(localStorage.getItem('gielinor-alerts-enabled')==='true');
@@ -66,6 +67,7 @@ export default function App() {
 
   useEffect(() => { const id=setInterval(()=>setNow(Date.now()),1000); return ()=>clearInterval(id); },[]);
   useEffect(() => { localStorage.setItem(KEY,JSON.stringify({patches,offset,birdhouseStartedAt})); },[patches,offset,birdhouseStartedAt]);
+  useEffect(() => { localStorage.setItem('gielinor-planted-locations',JSON.stringify(plantedLocations)); },[plantedLocations]);
   useEffect(() => { localStorage.setItem('gielinor-alerts-enabled',String(alertsEnabled)); },[alertsEnabled]);
   useEffect(() => {
     if (!alertsEnabled || notificationPermission !== 'granted' || typeof Notification === 'undefined') return;
@@ -124,7 +126,7 @@ export default function App() {
     <section className="hero"><div className="hero-copy"><div className="eyebrow gold">YOUR PATCHES, AT A GLANCE</div><h2>Keep your crops<br/><em>growing.</em></h2><p>Track each patch, keep an eye on its growth, and plan your next farming run.</p><button className="primary" onClick={()=>setModal(true)}>＋ Add a patch</button></div><div className="hero-art" aria-hidden="true"><div className="sun"/><span className="plant">♣</span><span className="plant second">♣</span><div className="soil"/></div></section>
     <section className="stats"><div className="stat"><span>▦</span><div><b>{patches.length}</b><small>Tracked patches</small></div></div><div className="stat"><span>✦</span><div><b>{ready}</b><small>Ready to check</small></div></div><div className="stat"><span>◷</span><div><b>{patches.length-ready}</b><small>Still growing</small></div></div></section>
     <section className="directory-launch"><div><div className="eyebrow">PATCH LIBRARY</div><h2>All known farming locations</h2><p>Browse the patch directory, including locked and quest-gated locations.</p></div><button className="primary small" onClick={()=>setDirectoryOpen(v=>!v)}>{directoryOpen?'Hide directory':'Browse patch directory'}</button></section>
-    {directoryOpen && <section className="directory"><input className="directory-search" value={directorySearch} onChange={e=>setDirectorySearch(e.target.value)} placeholder="Search patch type or location…"/><div className="directory-grid">{PATCH_DIRECTORY.filter(group=>(group.type+' '+group.places.join(' ')+' '+group.req).toLowerCase().includes(directorySearch.toLowerCase())).map(group=><article className="directory-card" key={group.type}><div className="patch-top"><span className="tag">{group.type}</span><span className="requirement-tag">{/no special unlock/i.test(group.req)?'Standard':'Requirements'}</span></div><ul>{group.places.map(place=><li key={place}>{place}</li>)}</ul><p>{group.req}</p></article>)}</div><p className="directory-source">Directory based on the OSRS Wiki patch-location list. Requirements can differ by patch, crop and access route.</p></section>}
+    {directoryOpen && <section className="directory"><div className="directory-controls"><label>Patch type<select value={directoryCategory} onChange={e=>setDirectoryCategory(e.target.value)}>{PATCH_DIRECTORY.map(group=><option key={group.category}>{group.category}</option>)}</select></label><input className="directory-search" value={directorySearch} onChange={e=>setDirectorySearch(e.target.value)} placeholder="Find a patch location…"/></div><p className="directory-help">Tap a location to mark it as planted. Your selections are saved on this device.</p><div className="directory-grid">{PATCH_DIRECTORY.filter(group=>group.category===directoryCategory).flatMap(group=>group.locations.filter(([place,req])=>(place+' '+req).toLowerCase().includes(directorySearch.toLowerCase())).map(([place,req])=>{const id=group.category+'::'+place;const planted=!!plantedLocations[id];return <button key={id} className={planted?'directory-location planted':'directory-location'} onClick={()=>setPlantedLocations(old=>({...old,[id]:!old[id]}))}><span className="directory-check">{planted?'✓':'○'}</span><span className="directory-location-copy"><b>{place}</b>{req&&<small>{req}</small>}</span><span className="directory-state">{planted?'Planted':'Mark planted'}</span></button>}))}</div><p className="directory-source">Patch list based on the OSRS Wiki. Quest, level and diary requirements are shown where relevant. Activity-only patches are listed separately.</p></section>}
     <section className="section-head"><div><div className="eyebrow">PATCH REGISTER</div><h2>Your farming runs</h2></div><div className="actions"><label className="outline import">↑ Import<input type="file" accept="application/json" onChange={restore}/></label><button className="primary small" onClick={()=>setModal(true)}>＋ Add patch</button></div></section>
     <nav className="filters">{['All',...CATEGORIES].map(c=><button key={c} className={filter===c?'filter active':'filter'} onClick={()=>setFilter(c)}>{c}</button>)}</nav>
     {!shown.length ? <section className="empty"><div>♧</div><h3>{patches.length?'No patches in this category':'Your ledger is waiting'}</h3><p>{patches.length?'Try another category or add a patch.':'Add the first patch you plant. It will be saved on this device.'}</p><button className="primary" onClick={()=>setModal(true)}>＋ Add your first patch</button></section> :
