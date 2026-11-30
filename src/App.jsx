@@ -64,6 +64,19 @@ const PATCH_DIRECTORY = [
   {category:'Quest patches',locations:[['Unferth’s patch · Burthorpe','A Tail of Two Cats'],['Magic beans · Taverley','Grim Tales'],['Kelda hops · Keldagrim','Forgettable Tale…'],['Elder cadantine · Lletya','Song of the Elves'],['Enriched snapdragon · White Knights’ Castle','While Guthix Sleeps']]},
   {category:'Activity patches',locations:[['Tithe Farm','Minigame patches'],['Chambers of Xeric herb patch','Raid-only patch'],['Managing Miscellania herb patch','Can only be raked'],['Managing Miscellania flax patch','Can only be raked']]}
 ];
+
+const HERB_ROUTE = [
+  {place:'South of Falador',teleport:"Explorer's ring, Falador teleport or Draynor Manor teleport"},
+  {place:'North of Ardougne',teleport:'Ardougne cloak, Fishing Guild teleport or fairy ring BLR'},
+  {place:'North of Catherby',teleport:'Catherby teleport or Camelot teleport'},
+  {place:'South-west Hosidius',teleport:"Xeric's talisman – Xeric's Glade"},
+  {place:'West of Port Phasmatys',teleport:'Ectophial or fairy ring ALQ'},
+  {place:'Troll Stronghold roof',teleport:'Stony basalt or Trollheim teleport'},
+  {place:'Weiss',teleport:'Icy basalt or fairy ring DKS (then travel by boat)'},
+  {place:'Farming Guild',teleport:'Farming cape or skills necklace'},
+  {place:'Ortus Farm',teleport:'Quetzal whistle or Hunter guild teleport'},
+  {place:'Harmony Island',teleport:'Harmony Island teleport (Elite Morytania Diary)'}
+];
 const KEY = 'gielinor-farming-ledger-v1';
 const freshForm = () => ({ name:'', category:'Herb', crop:'', cycle:20, stages:4, plantedAt:new Date().toISOString().slice(0,16), note:'' });
 
@@ -98,6 +111,9 @@ export default function App() {
   const [directorySearch,setDirectorySearch] = useState('');
   const [directoryCategory,setDirectoryCategory] = useState('Herb');
   const [plantedLocations,setPlantedLocations] = useState(()=>{try{return JSON.parse(localStorage.getItem('gielinor-planted-locations')||'{}')}catch{return {}}});
+  const [herbRouteEnabled,setHerbRouteEnabled] = useState(()=>{try{return JSON.parse(localStorage.getItem('gielinor-herb-route-enabled')||'{}')}catch{return {}}});
+  const [herbRouteDone,setHerbRouteDone] = useState({});
+  const [herbRouteActive,setHerbRouteActive] = useState(false);
   const [selectedCrops,setSelectedCrops] = useState({});
   const [modal,setModal] = useState(false);
   const [notificationPermission,setNotificationPermission] = useState(typeof Notification==='undefined' ? 'unsupported' : Notification.permission);
@@ -107,6 +123,7 @@ export default function App() {
   useEffect(() => { const id=setInterval(()=>setNow(Date.now()),1000); return ()=>clearInterval(id); },[]);
   useEffect(() => { localStorage.setItem(KEY,JSON.stringify({patches,offset,birdhouseStartedAt})); },[patches,offset,birdhouseStartedAt]);
   useEffect(() => { localStorage.setItem('gielinor-planted-locations',JSON.stringify(plantedLocations)); },[plantedLocations]);
+  useEffect(() => { localStorage.setItem('gielinor-herb-route-enabled',JSON.stringify(herbRouteEnabled)); },[herbRouteEnabled]);
   useEffect(() => { localStorage.setItem('gielinor-alerts-enabled',String(alertsEnabled)); },[alertsEnabled]);
   useEffect(() => {
     if (!alertsEnabled || notificationPermission !== 'granted' || typeof Notification === 'undefined') return;
@@ -166,6 +183,18 @@ export default function App() {
     </nav>
     {activeTab==='farming' && <>
     <section className="directory-launch"><div><div className="eyebrow">PATCH LIBRARY</div><h2>Choose a patch type</h2><p>Select a category, then tap each location as you plant there.</p></div></section>
+    {directoryCategory==='Herb' && <section className="directory herb-route-panel">
+      <div className="eyebrow gold">HERB RUN COMPANION</div>
+      <h2>10-patch herb route</h2>
+      <p className="directory-help">Start a run, switch off any patches you have not unlocked, then mark each patch as harvested as you visit it. Suggested teleports are shown for every stop.</p>
+      <div className="herb-route-actions"><button className="primary" onClick={()=>{setHerbRouteDone({});setHerbRouteActive(true);}}>▶ Start herb run</button><button className="outline" onClick={()=>{setHerbRouteDone({});setHerbRouteActive(false);}}>Reset checklist</button></div>
+      <div className="herb-route-list">{HERB_ROUTE.map((stop,index)=>{const id='Herb::'+stop.place;const enabled=herbRouteEnabled[stop.place]!==false;const done=!!herbRouteDone[stop.place];return <div key={stop.place} className={done?'herb-route-stop done':'herb-route-stop'}>
+        <label className="herb-route-enable"><input type="checkbox" checked={enabled} onChange={e=>setHerbRouteEnabled(old=>({...old,[stop.place]:e.target.checked}))}/></label>
+        <span className="herb-route-number">{index+1}</span><div className="herb-route-copy"><b>{stop.place}</b><small>Teleport: {stop.teleport}</small></div>
+        {herbRouteActive && enabled && <button className={done?'harvest':'plant-button'} onClick={()=>setHerbRouteDone(old=>({...old,[stop.place]:!old[stop.place]}))}>{done?'✓ Harvested':'Mark done'}</button>}
+      </div>})}</div>
+      {herbRouteActive && <p className="directory-help"><b>{HERB_ROUTE.filter(x=>herbRouteEnabled[x.place]!==false && !herbRouteDone[x.place]).length===0?'Herb run complete!': 'Next patch: '+(HERB_ROUTE.find(x=>herbRouteEnabled[x.place]!==false && !herbRouteDone[x.place])?.place || '—')}</b> · {HERB_ROUTE.filter(x=>herbRouteEnabled[x.place]!==false && herbRouteDone[x.place]).length} of {HERB_ROUTE.filter(x=>herbRouteEnabled[x.place]!==false).length} patches harvested</p>}
+    </section>}
     <section className="directory"><div className="directory-category-list" aria-label="Choose a patch type">{PATCH_DIRECTORY.map(group=><button key={group.category} className={directoryCategory===group.category?'directory-category active':'directory-category'} onClick={()=>{setDirectoryCategory(group.category);setDirectorySearch('');}}>{group.category}</button>)}</div><input className="directory-search" value={directorySearch} onChange={e=>setDirectorySearch(e.target.value)} placeholder="Find a patch location…"/><p className="directory-help">Choose what you planted, then tap Plant to start its estimated growth timer. Timers save on this device.</p><div className="directory-grid">{PATCH_DIRECTORY.filter(group=>group.category===directoryCategory).flatMap(group=>group.locations.filter(([place,req])=>(place+' '+req).toLowerCase().includes(directorySearch.toLowerCase())).map(([place,req])=>{const id=group.category+'::'+place;const planted=plantedLocations[id];const readyAt=planted && typeof planted==='object' ? estimatedReadyAt(planted.plantedAt,group.category,planted.crop) : 0;return <div key={id} className={planted?'directory-location planted':'directory-location'}><span className="directory-check">{planted?'✓':'○'}</span><div className="directory-location-copy"><b>{place}</b>{req&&<small>{req}</small>}{planted && typeof planted==='object' ? <><span className={readyAt<=now?'patch-countdown ready':'patch-countdown'}>{readyAt<=now?'✓ Ready to harvest':duration(readyAt-now)}</span><small>{planted.crop} · planted {new Date(planted.plantedAt).toLocaleString([], {dateStyle:'short',timeStyle:'short'})}</small></> : <div className="plant-controls"><select aria-label={'Crop for '+place} value={selectedCrops[id] || CROP_OPTIONS[group.category]?.items[0] || 'Crop'} onChange={e=>setSelectedCrops(old=>({...old,[id]:e.target.value}))}>{(CROP_OPTIONS[group.category]?.items || ['Crop']).map(item=><option key={item}>{item}</option>)}</select><button className="plant-button" onClick={()=>{const crop=selectedCrops[id] || CROP_OPTIONS[group.category]?.items?.[0] || 'Crop';const plantedAt=Date.now();const timing=cropTiming(group.category,crop);const readyAt=estimatedReadyAt(plantedAt,group.category,crop);setPlantedLocations(old=>({...old,[id]:{location:place,crop,plantedAt,readyAt,cycle:timing.cycle,stages:timing.stages}}));}}>Plant</button></div>}</div>{planted && <button className="clear-plant" onClick={()=>setPlantedLocations(old=>{const next={...old};delete next[id];return next;})}>Clear</button>}</div>}))}</div><p className="directory-source">Timers follow OSRS growth ticks and are estimates. Disease, compost, Kronos effects and your personal tick offset can change when a crop is ready.</p></section>
     </>}
     {activeTab==='birdhouse' &&     <section className="birdhouse-panel">
