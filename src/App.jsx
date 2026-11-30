@@ -283,6 +283,10 @@ export default function App() {
   const goalStartXp=xpForLevel(Math.max(1,farmingGoal-1));
   const goalProgress=goalXp>goalStartXp?Math.max(0,Math.min(100,(currentFarmingXp-goalStartXp)/(goalXp-goalStartXp)*100)):100;
   const xpToGoal=Math.max(0,goalXp-currentFarmingXp);
+  const nextLevelXp=xpForLevel(Math.min(99,currentFarmingLevel+1));
+  const currentLevelStartXp=xpForLevel(currentFarmingLevel);
+  const xpToNextLevel=currentFarmingLevel>=99?0:Math.max(0,nextLevelXp-currentFarmingXp);
+  const nextLevelProgress=currentFarmingLevel>=99?100:Math.max(0,Math.min(100,(currentFarmingXp-currentLevelStartXp)/(nextLevelXp-currentLevelStartXp)*100));
   const recentXpHistory=xpHistory.slice(-7);
   const maxDailyXp=Math.max(1,...recentXpHistory.map(item=>Number(item.gained)||0));
   const shown = patches.filter(p => filter==='All' || p.category===filter);
@@ -376,8 +380,9 @@ export default function App() {
         <p className="directory-source">{hiscoreData?'Last checked '+new Date(hiscoreData.lastUpdated).toLocaleString()+' · Refreshes every 15 minutes while this app is open. Hiscores update after logout or world hop.':'Enter your display name and refresh to retrieve your Farming level and XP.'} This is a public Hiscores lookup; no Jagex password or account login is used.</p>
       </div>
       <section className="farming-progress-panel">
-        <div className="progress-heading"><div><div className="eyebrow gold">YOUR NEXT MILESTONE</div><h3>Farming level {farmingGoal}</h3></div><label>Goal level<select value={farmingGoal} onChange={e=>setFarmingGoal(Number(e.target.value))}>{[80,85,90,95,99].map(level=><option key={level} value={level}>{level}</option>)}</select></label></div>
+        <div className="progress-heading"><div><div className="eyebrow gold">YOUR NEXT MILESTONE</div><h3>Farming level {farmingGoal}</h3></div><label>Goal level<select value={farmingGoal} onChange={e=>setFarmingGoal(Number(e.target.value))}>{Array.from({length:98},(_,i)=>i+2).map(level=><option key={level} value={level}>{level}</option>)}</select></label></div>
         {hiscoreData ? <>
+          <div className="next-level-card"><div><span className="eyebrow gold">NEXT LEVEL</span><strong>{currentFarmingLevel>=99?'Level 99 achieved':'Level '+(currentFarmingLevel+1)}</strong><small>{currentFarmingLevel>=99?'Maximum Farming level reached':xpToNextLevel.toLocaleString()+' XP remaining'}</small></div><div className="next-level-track"><div style={{width:nextLevelProgress+'%'}}/></div><span className="next-level-percent">{nextLevelProgress.toFixed(1)}% complete</span></div>
           <div className="goal-numbers"><strong>{currentFarmingLevel}<small> / {farmingGoal}</small></strong><span>{xpToGoal.toLocaleString()} XP to go</span></div>
           <div className="goal-track"><div style={{width:goalProgress+'%'}}/></div>
           <div className="goal-foot"><span>{currentFarmingXp.toLocaleString()} XP</span><span>{goalXp.toLocaleString()} XP goal</span></div>
