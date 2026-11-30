@@ -176,10 +176,15 @@ export default function App() {
   useEffect(() => { localStorage.setItem('gielinor-selected-crops',JSON.stringify(selectedCrops)); },[selectedCrops]);
   useEffect(() => { localStorage.setItem('gielinor-account-profile',JSON.stringify(accountProfile)); },[accountProfile]);
   useEffect(() => { localStorage.setItem('gielinor-birdhouse-route-done',JSON.stringify(birdhouseRouteDone)); },[birdhouseRouteDone]);
+  useEffect(() => { localStorage.setItem('gielinor-herb-route-done',JSON.stringify(herbRouteDone)); },[herbRouteDone]);
+  useEffect(() => { localStorage.setItem('gielinor-tree-route-done',JSON.stringify(treeRouteDone)); },[treeRouteDone]);
+  useEffect(() => { localStorage.setItem('gielinor-fruit-route-done',JSON.stringify(fruitRouteDone)); },[fruitRouteDone]);
   useEffect(() => { localStorage.setItem('gielinor-planted-locations',JSON.stringify(plantedLocations)); },[plantedLocations]);
   useEffect(() => { localStorage.setItem('gielinor-herb-route-enabled',JSON.stringify(herbRouteEnabled)); },[herbRouteEnabled]);
   useEffect(() => { localStorage.setItem('gielinor-tree-route-enabled',JSON.stringify(treeRouteEnabled)); },[treeRouteEnabled]);
   useEffect(() => { localStorage.setItem('gielinor-fruit-route-enabled',JSON.stringify(fruitRouteEnabled)); },[fruitRouteEnabled]);
+  useEffect(() => { localStorage.setItem('gielinor-prep-type',prepType); },[prepType]);
+  useEffect(() => { localStorage.setItem('gielinor-prep-checked',JSON.stringify(prepChecked)); },[prepChecked]);
   useEffect(() => { localStorage.setItem('gielinor-alerts-enabled',String(alertsEnabled)); },[alertsEnabled]);
   useEffect(() => {
     if (!alertsEnabled || notificationPermission !== 'granted' || typeof Notification === 'undefined') return;
@@ -236,14 +241,59 @@ export default function App() {
     setForm(freshForm()); setModal(false);
   }
   function backup() {
-    const blob=new Blob([JSON.stringify({patches,offset,birdhouseStartedAt},null,2)],{type:'application/json'});
-    const url=URL.createObjectURL(blob),a=document.createElement('a'); a.href=url; a.download='gielinor-farming-backup.json'; a.click(); URL.revokeObjectURL(url);
+    const data={
+      app:'Gielinor Farming Tracker',
+      backupVersion:2,
+      exportedAt:new Date().toISOString(),
+      patches,offset,birdhouseStartedAt,
+      plantedLocations,selectedCrops,accountProfile,runStats,
+      herbRouteEnabled,treeRouteEnabled,fruitRouteEnabled,
+      herbRouteDone,treeRouteDone,fruitRouteDone,birdhouseRouteDone,
+      herbRouteActive,treeRouteActive,fruitRouteActive,birdhouseRouteActive,
+      prepType,prepChecked,alertsEnabled,
+      alertsSent:(()=>{try{return JSON.parse(localStorage.getItem('gielinor-alerts-sent')||'{}')}catch{return {}}})()
+    };
+    const blob=new Blob([JSON.stringify(data,null,2)],{type:'application/json'});
+    const url=URL.createObjectURL(blob),a=document.createElement('a');
+    a.href=url;a.download='gielinor-farming-backup-'+new Date().toISOString().slice(0,10)+'.json';
+    a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
   }
   function restore(e) {
-    const file=e.target.files?.[0]; if(!file)return;
+    const file=e.target.files?.[0];if(!file)return;
     const reader=new FileReader();
-    reader.onload=()=>{try{const v=JSON.parse(reader.result);if(Array.isArray(v.patches)){setPatches(v.patches);setOffset(Number(v.offset||0));setBirdhouseStartedAt(v.birdhouseStartedAt||null);}else alert('Invalid backup file.');}catch{alert('Could not read backup file.');}};
-    reader.readAsText(file); e.target.value='';
+    reader.onload=()=>{
+      try {
+        const v=JSON.parse(reader.result);
+        const record=x=>!!x&&typeof x==='object'&&!Array.isArray(x);
+        if(!v||!Array.isArray(v.patches)||!Number.isFinite(Number(v.offset||0))) {
+          alert('This does not look like a valid Gielinor Farming Tracker backup.');return;
+        }
+        if(!window.confirm('Restore this backup? Your current tracker data on this device will be replaced.'))return;
+        setPatches(v.patches);setOffset(Number(v.offset||0));setBirdhouseStartedAt(v.birdhouseStartedAt||null);
+        if(record(v.plantedLocations))setPlantedLocations(v.plantedLocations);
+        if(record(v.selectedCrops))setSelectedCrops(v.selectedCrops);
+        if(record(v.accountProfile))setAccountProfile(v.accountProfile);
+        if(record(v.runStats))setRunStats({started:record(v.runStats.started)?v.runStats.started:{},completed:record(v.runStats.completed)?v.runStats.completed:{}});
+        if(record(v.herbRouteEnabled))setHerbRouteEnabled(v.herbRouteEnabled);
+        if(record(v.treeRouteEnabled))setTreeRouteEnabled(v.treeRouteEnabled);
+        if(record(v.fruitRouteEnabled))setFruitRouteEnabled(v.fruitRouteEnabled);
+        if(record(v.herbRouteDone))setHerbRouteDone(v.herbRouteDone);
+        if(record(v.treeRouteDone))setTreeRouteDone(v.treeRouteDone);
+        if(record(v.fruitRouteDone))setFruitRouteDone(v.fruitRouteDone);
+        if(record(v.birdhouseRouteDone))setBirdhouseRouteDone(v.birdhouseRouteDone);
+        if(typeof v.herbRouteActive==='boolean')setHerbRouteActive(v.herbRouteActive);
+        if(typeof v.treeRouteActive==='boolean')setTreeRouteActive(v.treeRouteActive);
+        if(typeof v.fruitRouteActive==='boolean')setFruitRouteActive(v.fruitRouteActive);
+        if(typeof v.birdhouseRouteActive==='boolean')setBirdhouseRouteActive(v.birdhouseRouteActive);
+        if(typeof v.prepType==='string')setPrepType(v.prepType);
+        if(record(v.prepChecked))setPrepChecked(v.prepChecked);
+        if(typeof v.alertsEnabled==='boolean')setAlertsEnabled(v.alertsEnabled);
+        if(record(v.alertsSent))localStorage.setItem('gielinor-alerts-sent',JSON.stringify(v.alertsSent));
+        alert('Backup restored successfully!');
+      } catch {alert('Could not read this backup file.');}
+      finally {e.target.value='';}
+    };
+    reader.readAsText(file);
   }
 
   return <main className="shell">
