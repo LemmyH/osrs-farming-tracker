@@ -54,3 +54,12 @@
 .patch-lock{display:inline-block;margin-top:9px;padding:7px 9px;border:1px solid #74502e;border-radius:5px;background:#2b1d13;color:#e2b66a;font-size:11px;line-height:1.4}
 .directory-location.locked{border-color:#59402b;background:#211912}
 .directory-location.locked .directory-check{color:#9a7041}
+
+.profile-summary{display:flex;align-items:center;justify-content:space-between;gap:16px;cursor:pointer;list-style:none}
+.profile-summary::-webkit-details-marker{display:none}
+.profile-summary>span:first-child{display:flex;flex-direction:column;gap:5px}
+.profile-summary strong{font:25px 'MedievalSharp',serif;color:#f0dfb6}
+.profile-summary small{font-size:12px;color:#a99672}
+.profile-chevron{font-size:23px;color:#e3b75c;transition:transform .18s ease}
+.profile-panel[open] .profile-chevron{transform:rotate(180deg)}
+.profile-content{padding-top:12px}
