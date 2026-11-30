@@ -318,6 +318,8 @@ export default function App() {
         if(record(v.prepChecked))setPrepChecked(v.prepChecked);
         if(typeof v.alertsEnabled==='boolean')setAlertsEnabled(v.alertsEnabled);
         if(record(v.alertsSent))localStorage.setItem('gielinor-alerts-sent',JSON.stringify(v.alertsSent));
+        if(typeof v.hiscoreUsername==='string'){setHiscoreUsername(v.hiscoreUsername);localStorage.setItem('gielinor-hiscore-username',v.hiscoreUsername);}
+        if(record(v.hiscoreData)){setHiscoreData(v.hiscoreData);localStorage.setItem('gielinor-hiscore-data',JSON.stringify(v.hiscoreData));}
         alert('Backup restored successfully!');
       } catch {alert('Could not read this backup file.');}
       finally {e.target.value='';}
