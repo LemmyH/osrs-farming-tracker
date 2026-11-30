@@ -223,7 +223,7 @@ export default function App() {
     if(!username || hiscoreLoading)return;
     setHiscoreLoading(true);setHiscoreError('');
     try {
-      const proxyUrl='https://YOUR-WORKER-NAME.YOUR-SUBDOMAIN.workers.dev';
+      const proxyUrl='https://gielinor-hiscores.alan-lemmy-hopkins.workers.dev';
       if(proxyUrl.includes('YOUR-WORKER-NAME'))throw new Error('Hiscores connection is being upgraded. The secure proxy needs to be deployed before syncing can resume.');
       const response=await fetch(proxyUrl+'/hiscores?player='+encodeURIComponent(username),{cache:'no-store'});
       if(response.status===404)throw new Error('Player not found on the normal Hiscores. Check the display name and account type.');
