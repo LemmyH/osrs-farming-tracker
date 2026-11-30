@@ -166,6 +166,11 @@ export default function App() {
   const [alertsEnabled,setAlertsEnabled] = useState(localStorage.getItem('gielinor-alerts-enabled')==='true');
   const [form,setForm] = useState(freshForm);
   const [accountProfile,setAccountProfile] = useState(()=>{try{return JSON.parse(localStorage.getItem('gielinor-account-profile')||'{"farmingLevel":1,"songOfTheElves":false,"myArmsBigAdventure":false,"makingFriendsWithMyArm":false,"eliteMorytaniaDiary":false,"varlamoreAccess":false,"showLevelLocked":false,"priestInPeril":false,"visitedKourend":false,"greatBrainRobbery":false,"mourningEndPartOne":false,"childrenOfTheSun":false}')}catch{return {farmingLevel:1}}});
+  const [hiscoreUsername,setHiscoreUsername] = useState(()=>localStorage.getItem('gielinor-hiscore-username')||'Letstrygamin');
+  const [hiscoreData,setHiscoreData] = useState(()=>{try{return JSON.parse(localStorage.getItem('gielinor-hiscore-data')||'null')}catch{return null}});
+  const [hiscoreLoading,setHiscoreLoading] = useState(false);
+  const [hiscoreError,setHiscoreError] = useState('');
+
   const [prepType,setPrepType] = useState('Herb');
   const [prepChecked,setPrepChecked] = useState({});
 
@@ -213,6 +218,26 @@ export default function App() {
     setAlertsEnabled(permission === 'granted');
   }
 
+  async function refreshHiscores() {
+    const username=hiscoreUsername.trim();
+    if(!username || hiscoreLoading)return;
+    setHiscoreLoading(true);setHiscoreError('');
+    try {
+      const target='https://secure.runescape.com/m=hiscore_oldschool/index_lite.json?player='+encodeURIComponent(username);
+      const response=await fetch('https://api.allorigins.win/raw?url='+encodeURIComponent(target),{cache:'no-store'});
+      if(!response.ok)throw new Error(response.status===404?'Player not found on the normal Hiscores. Check the display name and account type.':'Hiscores proxy returned HTTP '+response.status+'.');
+      const payload=await response.json();
+      const farming=payload.skills?.find(skill=>String(skill.name).toLowerCase()==='farming');
+      if(!farming || Number(farming.xp)<0 || Number(farming.level)<1)throw new Error('Farming data was not available for this account on the normal Hiscores.');
+      const previous=hiscoreData?.username?.toLowerCase()===username.toLowerCase()?Number(hiscoreData.farmingXp):null;
+      const current={username:payload.name||username,accountType:'normal',farmingLevel:Number(farming.level),farmingXp:Number(farming.xp),previousXp:previous,xpGained:previous===null?null:Math.max(0,Number(farming.xp)-previous),lastUpdated:Date.now()};
+      setHiscoreData(current);localStorage.setItem('gielinor-hiscore-data',JSON.stringify(current));
+      localStorage.setItem('gielinor-hiscore-username',username);
+      setAccountProfile(old=>({...old,farmingLevel:Number(farming.level)}));
+    } catch(error) {
+      setHiscoreError(error.message||'Could not retrieve Hiscores. Please try again later.');
+    } finally {setHiscoreLoading(false);}
+  }
   function startTrackedRun(type) {
     setRunStats(old=>({...old,started:{...old.started,[type]:(old.started?.[type]||0)+1}}));
   }
@@ -224,6 +249,9 @@ export default function App() {
       setRunStats(old=>({...old,completed:{...old.completed,[type]:Math.min(old.started?.[type]||0,(old.completed?.[type]||0)+1)}}));
     }
   }
+  useEffect(()=>{localStorage.setItem('gielinor-hiscore-username',hiscoreUsername);},[hiscoreUsername]);
+  useEffect(()=>{const timer=setTimeout(()=>{if(hiscoreUsername.trim())refreshHiscores();},1200);return()=>clearTimeout(timer);},[]);
+  useEffect(()=>{const timer=setInterval(()=>{if(document.visibilityState==='visible')refreshHiscores();},15*60*1000);return()=>clearInterval(timer);},[hiscoreUsername,hiscoreData]);
   const plantedEntries=Object.entries(plantedLocations).filter(([,entry])=>entry && typeof entry==='object');
   const readyPatchCount=plantedEntries.filter(([id,entry])=>estimatedReadyAt(entry.plantedAt,id.split('::')[0],entry.crop)<=now).length;
   const startedRunCount=Object.values(runStats.started||{}).reduce((a,b)=>a+b,0);
@@ -247,6 +275,7 @@ export default function App() {
       exportedAt:new Date().toISOString(),
       patches,offset,birdhouseStartedAt,
       plantedLocations,selectedCrops,accountProfile,runStats,
+      hiscoreUsername,hiscoreData,
       herbRouteEnabled,treeRouteEnabled,fruitRouteEnabled,
       herbRouteDone,treeRouteDone,fruitRouteDone,birdhouseRouteDone,
       herbRouteActive,treeRouteActive,fruitRouteActive,birdhouseRouteActive,
@@ -307,8 +336,15 @@ export default function App() {
     {activeTab==='dashboard' && <section className="directory dashboard-panel">
       <div className="eyebrow gold">YOUR FARMING JOURNEY</div><h2>Farming overview</h2>
       <p className="directory-help">A live summary from activity already recorded in your tracker. No harvest forms or manual logging.</p>
+      <div className="hiscore-panel">
+        <div className="hiscore-heading"><div><div className="eyebrow gold">JAGEX OFFICIAL HISCORES</div><h3>OSRS account · Normal</h3></div><span className="hiscore-status">{hiscoreData?'Connected':'Not synced'}</span></div>
+        <div className="hiscore-controls"><label htmlFor="hiscore-username">RuneScape display name</label><input id="hiscore-username" value={hiscoreUsername} onChange={e=>setHiscoreUsername(e.target.value)} onBlur={()=>{localStorage.setItem('gielinor-hiscore-username',hiscoreUsername.trim());}} placeholder="Enter your OSRS name"/><button className="primary" disabled={hiscoreLoading||!hiscoreUsername.trim()} onClick={refreshHiscores}>{hiscoreLoading?'Checking…':'↻ Refresh Hiscores'}</button></div>
+        {hiscoreData&&<div className="hiscore-metrics"><div><span>Farming level</span><strong>{hiscoreData.farmingLevel}<small> / 99</small></strong></div><div><span>Farming XP</span><strong>{Number(hiscoreData.farmingXp).toLocaleString()}</strong></div><div><span>XP since last sync</span><strong>{hiscoreData.xpGained===null?'Awaiting next sync':'+'+Number(hiscoreData.xpGained).toLocaleString()}</strong></div></div>}
+        {hiscoreError&&<p className="hiscore-error">{hiscoreError}</p>}
+        <p className="directory-source">{hiscoreData?'Last checked '+new Date(hiscoreData.lastUpdated).toLocaleString()+' · Refreshes every 15 minutes while this app is open. Hiscores update after logout or world hop.':'Enter your display name and refresh to retrieve your Farming level and XP.'} This is a public Hiscores lookup; no Jagex password or account login is used.</p>
+      </div>
       <div className="dashboard-stats">
-        <div className="dashboard-stat"><span>Farming level</span><strong>{accountProfile.farmingLevel||1}<small> / 99</small></strong></div>
+        <div className="dashboard-stat"><span>Farming level</span><strong>{hiscoreData?.farmingLevel||accountProfile.farmingLevel||1}<small> / 99</small></strong></div>
         <div className="dashboard-stat"><span>Growing patches</span><strong>{plantedEntries.length}</strong></div>
         <div className="dashboard-stat"><span>Ready to check</span><strong>{readyPatchCount}</strong></div>
         <div className="dashboard-stat"><span>Runs started</span><strong>{startedRunCount}</strong></div>
