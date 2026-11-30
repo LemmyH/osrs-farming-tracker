@@ -63,3 +63,6 @@
 .profile-chevron{font-size:23px;color:#e3b75c;transition:transform .18s ease}
 .profile-panel[open] .profile-chevron{transform:rotate(180deg)}
 .profile-content{padding-top:12px}
+
+.prep-panel>summary,.herb-route-panel>summary{margin:0}
+.prep-panel[open]>.profile-content,.herb-route-panel[open]>.profile-content{padding-top:12px}
