@@ -6,7 +6,7 @@ const CYCLES = [5,10,20,40,80,160,320,640];
 const CROP_OPTIONS = {
   'Allotment': {cycle:10,stages:4,items:['Potato','Onion','Cabbage','Tomato','Sweetcorn','Strawberry','Watermelon','Snape grass'],cropTimings:{'Sweetcorn':{stages:6},'Strawberry':{stages:6},'Watermelon':{stages:8},'Snape grass':{stages:7}}},
   'Flower': {cycle:5,stages:4,items:['Marigold','Rosemary','Nasturtium','Woad','Limpwurt','White lily']},
-  'Herb': {cycle:20,stages:4,items:['Guam','Marrentill','Tarromin','Harralander','Ranarr','Toadflax','Irit','Avantoe','Kwuarm','Snapdragon','Cadantine','Lantadyme','Dwarf weed','Torstol']},
+  'Herb': {cycle:20,stages:4,items:['Guam','Marrentill','Tarromin','Harralander','Goutweed','Ranarr','Toadflax','Irit','Avantoe','Kwuarm','Snapdragon','Huasca','Cadantine','Lantadyme','Dwarf weed','Torstol']},
   'Hops': {cycle:10,stages:4,items:['Barley','Hammerstone hops','Asgarnian hops','Jute','Yanillian hops','Krandorian hops','Wildblood hops'],cropTimings:{'Asgarnian hops':{stages:5},'Jute':{stages:5},'Yanillian hops':{stages:6},'Krandorian hops':{stages:7},'Wildblood hops':{stages:8}}},
   'Bush': {cycle:20,stages:5,items:['Redberries','Cadavaberries','Dwellberries','Jangerberries','White berries','Poison ivy'],cropTimings:{'Cadavaberries':{stages:6},'Dwellberries':{stages:7},'Jangerberries':{stages:8},'White berries':{stages:8},'Poison ivy':{stages:8}}},
   'Tree': {cycle:40,stages:4,items:['Oak','Willow','Maple','Yew','Magic'],cropTimings:{'Willow':{stages:6},'Maple':{stages:8},'Yew':{stages:9,firstStageMinutes:5},'Magic':{stages:12}}},
@@ -118,7 +118,9 @@ export default function App() {
       sent[key] = true;
     };
     Object.entries(plantedLocations).forEach(([id,entry]) => {
-      if (entry && typeof entry === 'object' && entry.readyAt && entry.readyAt <= now && !entry.harvestNotified) {
+      const category=id.split('::')[0];
+      const readyAt=entry && typeof entry === 'object' ? estimatedReadyAt(entry.plantedAt,category,entry.crop) : 0;
+      if (readyAt && readyAt <= now && !entry.harvestNotified) {
         markSent('location-'+id+'-'+entry.plantedAt,'Farming patch ready',entry.crop+' at '+entry.location+' is ready to check.');
       }
     });
