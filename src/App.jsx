@@ -130,6 +130,11 @@ function readyAt(p, offset) {
   for (let i = 0; i < p.stages; i++) t = nextTickAfter(t, p.cycle, offset);
   return t;
 }
+function xpForLevel(level) {
+  let points=0;
+  for(let current=1;current<level;current++) points+=Math.floor(current+300*Math.pow(2,current/7));
+  return Math.floor(points/4);
+}
 function duration(ms) {
   if (ms <= 0) return 'Ready to check';
   const s = Math.floor(ms/1000), d = Math.floor(s/86400), h = Math.floor(s%86400/3600), m = Math.floor(s%3600/60), sec = s%60;
@@ -170,6 +175,8 @@ export default function App() {
   const [hiscoreData,setHiscoreData] = useState(()=>{try{return JSON.parse(localStorage.getItem('gielinor-hiscore-data')||'null')}catch{return null}});
   const [hiscoreLoading,setHiscoreLoading] = useState(false);
   const [hiscoreError,setHiscoreError] = useState('');
+  const [xpHistory,setXpHistory] = useState(()=>{try{return JSON.parse(localStorage.getItem('gielinor-farming-xp-history')||'[]')}catch{return []}});
+  const [farmingGoal,setFarmingGoal] = useState(()=>Number(localStorage.getItem('gielinor-farming-goal')||99));
 
   const [prepType,setPrepType] = useState('Herb');
   const [prepChecked,setPrepChecked] = useState({});
@@ -180,6 +187,8 @@ export default function App() {
   useEffect(() => { localStorage.setItem('gielinor-run-stats',JSON.stringify(runStats)); },[runStats]);
   useEffect(() => { localStorage.setItem('gielinor-selected-crops',JSON.stringify(selectedCrops)); },[selectedCrops]);
   useEffect(() => { localStorage.setItem('gielinor-account-profile',JSON.stringify(accountProfile)); },[accountProfile]);
+  useEffect(() => { localStorage.setItem('gielinor-farming-xp-history',JSON.stringify(xpHistory)); },[xpHistory]);
+  useEffect(() => { localStorage.setItem('gielinor-farming-goal',String(farmingGoal)); },[farmingGoal]);
   useEffect(() => { localStorage.setItem('gielinor-birdhouse-route-done',JSON.stringify(birdhouseRouteDone)); },[birdhouseRouteDone]);
   useEffect(() => { localStorage.setItem('gielinor-herb-route-done',JSON.stringify(herbRouteDone)); },[herbRouteDone]);
   useEffect(() => { localStorage.setItem('gielinor-tree-route-done',JSON.stringify(treeRouteDone)); },[treeRouteDone]);
@@ -234,6 +243,15 @@ export default function App() {
       const previous=hiscoreData?.username?.toLowerCase()===username.toLowerCase()?Number(hiscoreData.farmingXp):null;
       const current={username:payload.name||username,accountType:'normal',farmingLevel:Number(farming.level),farmingXp:Number(farming.xp),previousXp:previous,xpGained:previous===null?null:Math.max(0,Number(farming.xp)-previous),lastUpdated:Date.now()};
       setHiscoreData(current);localStorage.setItem('gielinor-hiscore-data',JSON.stringify(current));
+      setXpHistory(old=>{
+        const day=new Date().toISOString().slice(0,10);
+        const history=Array.isArray(old)?[...old]:[];
+        const today=history.findIndex(item=>item.date===day);
+        const dailyStart=today>=0?history[today].startXp:previous===null?Number(farming.xp):previous;
+        const point={date:day,xp:Number(farming.xp),startXp:dailyStart,gained:Math.max(0,Number(farming.xp)-dailyStart)};
+        if(today>=0)history[today]=point;else history.push(point);
+        return history.slice(-90);
+      });
       localStorage.setItem('gielinor-hiscore-username',username);
       setAccountProfile(old=>({...old,farmingLevel:Number(farming.level)}));
     } catch(error) {
@@ -259,6 +277,14 @@ export default function App() {
   const startedRunCount=Object.values(runStats.started||{}).reduce((a,b)=>a+b,0);
   const completedRunCount=Object.values(runStats.completed||{}).reduce((a,b)=>a+b,0);
   const runLabels={herb:'Herb',tree:'Tree',fruitTree:'Fruit tree',birdhouse:'Birdhouse'};
+  const currentFarmingXp=Number(hiscoreData?.farmingXp||0);
+  const currentFarmingLevel=Number(hiscoreData?.farmingLevel||accountProfile.farmingLevel||1);
+  const goalXp=xpForLevel(farmingGoal);
+  const goalStartXp=xpForLevel(Math.max(1,farmingGoal-1));
+  const goalProgress=goalXp>goalStartXp?Math.max(0,Math.min(100,(currentFarmingXp-goalStartXp)/(goalXp-goalStartXp)*100)):100;
+  const xpToGoal=Math.max(0,goalXp-currentFarmingXp);
+  const recentXpHistory=xpHistory.slice(-7);
+  const maxDailyXp=Math.max(1,...recentXpHistory.map(item=>Number(item.gained)||0));
   const shown = patches.filter(p => filter==='All' || p.category===filter);
   const ready = patches.filter(p => readyAt(p,offset)<=now).length;
   const change = (k,v) => setForm(f => ({...f,[k]:v}));
@@ -277,7 +303,7 @@ export default function App() {
       exportedAt:new Date().toISOString(),
       patches,offset,birdhouseStartedAt,
       plantedLocations,selectedCrops,accountProfile,runStats,
-      hiscoreUsername,hiscoreData,
+      hiscoreUsername,hiscoreData,xpHistory,farmingGoal,
       herbRouteEnabled,treeRouteEnabled,fruitRouteEnabled,
       herbRouteDone,treeRouteDone,fruitRouteDone,birdhouseRouteDone,
       herbRouteActive,treeRouteActive,fruitRouteActive,birdhouseRouteActive,
@@ -322,6 +348,8 @@ export default function App() {
         if(record(v.alertsSent))localStorage.setItem('gielinor-alerts-sent',JSON.stringify(v.alertsSent));
         if(typeof v.hiscoreUsername==='string'){setHiscoreUsername(v.hiscoreUsername);localStorage.setItem('gielinor-hiscore-username',v.hiscoreUsername);}
         if(record(v.hiscoreData)){setHiscoreData(v.hiscoreData);localStorage.setItem('gielinor-hiscore-data',JSON.stringify(v.hiscoreData));}
+        if(Array.isArray(v.xpHistory))setXpHistory(v.xpHistory);
+        if(Number.isFinite(Number(v.farmingGoal)))setFarmingGoal(Math.max(2,Math.min(99,Number(v.farmingGoal))));
         alert('Backup restored successfully!');
       } catch {alert('Could not read this backup file.');}
       finally {e.target.value='';}
@@ -347,6 +375,24 @@ export default function App() {
         {hiscoreError&&<p className="hiscore-error">{hiscoreError}</p>}
         <p className="directory-source">{hiscoreData?'Last checked '+new Date(hiscoreData.lastUpdated).toLocaleString()+' · Refreshes every 15 minutes while this app is open. Hiscores update after logout or world hop.':'Enter your display name and refresh to retrieve your Farming level and XP.'} This is a public Hiscores lookup; no Jagex password or account login is used.</p>
       </div>
+      <section className="farming-progress-panel">
+        <div className="progress-heading"><div><div className="eyebrow gold">YOUR NEXT MILESTONE</div><h3>Farming level {farmingGoal}</h3></div><label>Goal level<select value={farmingGoal} onChange={e=>setFarmingGoal(Number(e.target.value))}>{[80,85,90,95,99].map(level=><option key={level} value={level}>{level}</option>)}</select></label></div>
+        {hiscoreData ? <>
+          <div className="goal-numbers"><strong>{currentFarmingLevel}<small> / {farmingGoal}</small></strong><span>{xpToGoal.toLocaleString()} XP to go</span></div>
+          <div className="goal-track"><div style={{width:goalProgress+'%'}}/></div>
+          <div className="goal-foot"><span>{currentFarmingXp.toLocaleString()} XP</span><span>{goalXp.toLocaleString()} XP goal</span></div>
+          <div className="milestone-row">{[80,85,90,95,99].map(level=><div key={level} className={currentFarmingXp>=xpForLevel(level)?'milestone reached':'milestone'}><b>{level}</b><small>{currentFarmingXp>=xpForLevel(level)?'Reached':Math.max(0,xpForLevel(level)-currentFarmingXp).toLocaleString()+' XP'}</small></div>)}</div>
+        </> : <p className="directory-help">Sync your Hiscores to see your Farming level goals and XP remaining.</p>}
+      </section>
+      <section className="farming-history-panel">
+        <div className="eyebrow gold">FARMING XP HISTORY</div><h3>Your XP timeline</h3>
+        <p className="directory-help">Daily XP progress is recorded whenever the Hiscores sync. Jagex updates its Hiscores after you log out or change worlds.</p>
+        {recentXpHistory.length>0 ? <>
+          <div className="xp-chart">{recentXpHistory.map(item=><div className="xp-day" key={item.date}><div className="xp-bar-wrap"><div className="xp-bar" style={{height:Math.max(4,(Number(item.gained)||0)/maxDailyXp*100)+'%'}}/></div><b>{Number(item.gained||0).toLocaleString()}</b><small>{new Date(item.date+'T12:00:00').toLocaleDateString([],{day:'numeric',month:'short'})}</small></div>)}</div>
+          <div className="history-summary"><span>Latest recorded XP</span><b>{Number(recentXpHistory[recentXpHistory.length-1].xp).toLocaleString()}</b></div>
+          <div className="history-summary"><span>XP gained on latest recorded day</span><b>+{Number(recentXpHistory[recentXpHistory.length-1].gained||0).toLocaleString()}</b></div>
+        </> : <div className="history-empty">Your timeline will start building as your Hiscores sync each day. Your first sync establishes the starting point.</div>}
+      </section>
       <div className="dashboard-stats">
         <div className="dashboard-stat"><span>Farming level</span><strong>{hiscoreData?.farmingLevel||accountProfile.farmingLevel||1}<small> / 99</small></strong></div>
         <div className="dashboard-stat"><span>Growing patches</span><strong>{plantedEntries.length}</strong></div>
