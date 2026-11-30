@@ -223,9 +223,11 @@ export default function App() {
     if(!username || hiscoreLoading)return;
     setHiscoreLoading(true);setHiscoreError('');
     try {
-      const target='https://secure.runescape.com/m=hiscore_oldschool/index_lite.json?player='+encodeURIComponent(username);
-      const response=await fetch('https://api.allorigins.win/raw?url='+encodeURIComponent(target),{cache:'no-store'});
-      if(!response.ok)throw new Error(response.status===404?'Player not found on the normal Hiscores. Check the display name and account type.':'Hiscores proxy returned HTTP '+response.status+'.');
+      const proxyUrl='https://YOUR-WORKER-NAME.YOUR-SUBDOMAIN.workers.dev';
+      if(proxyUrl.includes('YOUR-WORKER-NAME'))throw new Error('Hiscores connection is being upgraded. The secure proxy needs to be deployed before syncing can resume.');
+      const response=await fetch(proxyUrl+'/hiscores?player='+encodeURIComponent(username),{cache:'no-store'});
+      if(response.status===404)throw new Error('Player not found on the normal Hiscores. Check the display name and account type.');
+      if(!response.ok)throw new Error('Hiscores service returned HTTP '+response.status+'. Please try again later.');
       const payload=await response.json();
       const farming=payload.skills?.find(skill=>String(skill.name).toLowerCase()==='farming');
       if(!farming || Number(farming.xp)<0 || Number(farming.level)<1)throw new Error('Farming data was not available for this account on the normal Hiscores.');
