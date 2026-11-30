@@ -225,7 +225,7 @@ export default function App() {
     <section className="directory profile-panel">
       <div className="eyebrow gold">YOUR ADVENTURER PROFILE</div><h2>Account progression</h2>
       <p className="directory-help">Set your Farming level and major unlocks. Your profile is saved on this device and helps identify which patches and routes you can access.</p>
-      <div className="profile-level"><label htmlFor="farming-level">Farming level</label><input id="farming-level" type="number" min="1" max="99" value={accountProfile.farmingLevel||1} onChange={e=>setAccountProfile(old=>({...old,farmingLevel:Math.max(1,Math.min(99,Number(e.target.value)||1))}))}/><span>/ 99</span></div>
+      <div className="profile-level"><label htmlFor="farming-level">Farming level</label><input id="farming-level" type="number" min="1" max="99" value={accountProfile.farmingLevel??1} onChange={e=>setAccountProfile(old=>({...old,farmingLevel:e.target.value}))} onBlur={()=>setAccountProfile(old=>({...old,farmingLevel:Math.max(1,Math.min(99,Number(old.farmingLevel)||1))}))}/><span>/ 99</span></div>
       <div className="profile-unlocks">
         <label><input type="checkbox" checked={!!accountProfile.songOfTheElves} onChange={e=>setAccountProfile(o=>({...o,songOfTheElves:e.target.checked}))}/> Song of the Elves</label>
         <label><input type="checkbox" checked={!!accountProfile.myArmsBigAdventure} onChange={e=>setAccountProfile(o=>({...o,myArmsBigAdventure:e.target.checked}))}/> My Arm’s Big Adventure</label>
