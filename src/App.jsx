@@ -2,6 +2,32 @@ import React, { useEffect, useMemo, useState } from 'react';
 
 const CATEGORIES = ['Allotment','Flower','Herb','Hops','Bush','Tree','Fruit tree','Hardwood tree','Spirit tree','Cactus','Belladonna','Seaweed','Mushroom','Calquat','Celastrus','Crystal tree','Redwood','Anima','Hespori','Other'];
 const CYCLES = [5,10,20,40,80,160,320,640];
+
+const CROP_OPTIONS = {
+  'Allotment': {cycle:10,stages:4,items:['Potato','Onion','Cabbage','Tomato','Sweetcorn','Strawberry','Watermelon','Snape grass']},
+  'Flower': {cycle:5,stages:4,items:['Marigold','Rosemary','Nasturtium','Woad','Limpwurt','White lily']},
+  'Herb': {cycle:20,stages:4,items:['Guam','Marrentill','Tarromin','Harralander','Ranarr','Toadflax','Irit','Avantoe','Kwuarm','Snapdragon','Cadantine','Lantadyme','Dwarf weed','Torstol']},
+  'Hops': {cycle:10,stages:4,items:['Barley','Hammerstone hops','Asgarnian hops','Jute','Yanillian hops','Krandorian hops','Wildblood hops']},
+  'Bush': {cycle:20,stages:6,items:['Redberries','Cadavaberries','Dwellberries','Jangerberries','White berries','Poison ivy']},
+  'Tree': {cycle:40,stages:7,items:['Oak','Willow','Maple','Yew','Magic']},
+  'Fruit tree': {cycle:160,stages:6,items:['Apple','Banana','Orange','Curry','Pineapple','Papaya','Palm','Dragonfruit']},
+  'Spirit tree': {cycle:320,stages:12,items:['Spirit tree']},
+  'Hardwood tree': {cycle:640,stages:7,items:['Teak','Mahogany','Camphor','Ironwood','Rosewood']},
+  'Cactus': {cycle:80,stages:6,items:['Cactus','Potato cactus']},
+  'Seaweed': {cycle:10,stages:6,items:['Giant seaweed']},
+  'Mushroom': {cycle:40,stages:6,items:['Bittercap mushroom']},
+  'Belladonna': {cycle:80,stages:4,items:['Belladonna']},
+  'Calquat': {cycle:160,stages:8,items:['Calquat']},
+  'Grape': {cycle:5,stages:8,items:['Grapes']},
+  'Hespori': {cycle:640,stages:6,items:['Hespori']},
+  'Anima': {cycle:640,stages:6,items:['Attas','Iasor','Kronos']},
+  'Celastrus': {cycle:160,stages:5,items:['Celastrus']},
+  'Redwood': {cycle:640,stages:10,items:['Redwood']},
+  'Coral nursery': {cycle:40,stages:6,items:['Elkhorn coral','Pillar coral','Umbral coral']},
+  'Quest patches': {cycle:20,stages:4,items:['Quest crop']},
+  'Activity patches': {cycle:10,stages:4,items:['Activity crop']}
+};
+
 const PATCH_DIRECTORY = [
   {category:'Allotment',locations:[['South of Falador','2 allotment patches'],['West of Port Phasmatys','2 allotment patches'],['North of Catherby','2 allotment patches'],['North of Ardougne','2 allotment patches'],['South-west Hosidius','2 allotment patches'],['Prifddinas','2 allotment patches · Song of the Elves'],['Ortus Farm','2 allotment patches · Varlamore'],['Harmony Island','1 allotment patch · The Great Brain Robbery']]},
   {category:'Flower',locations:[['South of Falador',''],['West of Port Phasmatys',''],['North of Catherby',''],['North of Ardougne',''],['South-west Hosidius',''],['Prifddinas','Song of the Elves'],['Ortus Farm','Varlamore'],['Kastori','Varlamore'] ]},
@@ -60,6 +86,7 @@ export default function App() {
   const [directorySearch,setDirectorySearch] = useState('');
   const [directoryCategory,setDirectoryCategory] = useState('Herb');
   const [plantedLocations,setPlantedLocations] = useState(()=>{try{return JSON.parse(localStorage.getItem('gielinor-planted-locations')||'{}')}catch{return {}}});
+  const [selectedCrops,setSelectedCrops] = useState({});
   const [modal,setModal] = useState(false);
   const [notificationPermission,setNotificationPermission] = useState(typeof Notification==='undefined' ? 'unsupported' : Notification.permission);
   const [alertsEnabled,setAlertsEnabled] = useState(localStorage.getItem('gielinor-alerts-enabled')==='true');
@@ -78,13 +105,14 @@ export default function App() {
       new Notification(title,{body,icon:'/osrs-farming-tracker/icon.svg',tag:key});
       sent[key] = true;
     };
-    patches.forEach(p => {
-      const at = readyAt(p,offset);
-      if (at <= now) markSent('patch-'+p.id+'-'+at,'Farming patch ready',p.name+' ('+p.crop+') is ready to check.');
+    Object.entries(plantedLocations).forEach(([id,entry]) => {
+      if (entry && typeof entry === 'object' && entry.readyAt && entry.readyAt <= now && !entry.harvestNotified) {
+        markSent('location-'+id+'-'+entry.plantedAt,'Farming patch ready',entry.crop+' at '+entry.location+' is ready to check.');
+      }
     });
     if (birdhouseStartedAt && now >= birdhouseStartedAt + 50*60000) markSent('birdhouse-'+birdhouseStartedAt,'Birdhouses ready','Your birdhouse run is ready to check.');
     localStorage.setItem('gielinor-alerts-sent',JSON.stringify(sent));
-  },[now,patches,offset,birdhouseStartedAt,alertsEnabled,notificationPermission]);
+  },[now,patches,plantedLocations,offset,birdhouseStartedAt,alertsEnabled,notificationPermission]);
 
   async function enableAlerts() {
     if (typeof Notification === 'undefined') { alert('This browser does not support notifications.'); return; }
@@ -124,7 +152,7 @@ export default function App() {
     </nav>
     {activeTab==='farming' && <>
     <section className="directory-launch"><div><div className="eyebrow">PATCH LIBRARY</div><h2>Choose a patch type</h2><p>Select a category, then tap each location as you plant there.</p></div></section>
-    <section className="directory"><div className="directory-category-list" aria-label="Choose a patch type">{PATCH_DIRECTORY.map(group=><button key={group.category} className={directoryCategory===group.category?'directory-category active':'directory-category'} onClick={()=>{setDirectoryCategory(group.category);setDirectorySearch('');}}>{group.category}</button>)}</div><input className="directory-search" value={directorySearch} onChange={e=>setDirectorySearch(e.target.value)} placeholder="Find a patch location…"/><p className="directory-help">Tap a location to mark it as planted. Your selections are saved on this device.</p><div className="directory-grid">{PATCH_DIRECTORY.filter(group=>group.category===directoryCategory).flatMap(group=>group.locations.filter(([place,req])=>(place+' '+req).toLowerCase().includes(directorySearch.toLowerCase())).map(([place,req])=>{const id=group.category+'::'+place;const planted=!!plantedLocations[id];return <button key={id} className={planted?'directory-location planted':'directory-location'} onClick={()=>setPlantedLocations(old=>({...old,[id]:!old[id]}))}><span className="directory-check">{planted?'✓':'○'}</span><span className="directory-location-copy"><b>{place}</b>{req&&<small>{req}</small>}</span><span className="directory-state">{planted?'Planted':'Mark planted'}</span></button>}))}</div><p className="directory-source">Patch list based on the OSRS Wiki. Quest, level and diary requirements are shown where relevant. Activity-only patches are listed separately.</p></section>
+    <section className="directory"><div className="directory-category-list" aria-label="Choose a patch type">{PATCH_DIRECTORY.map(group=><button key={group.category} className={directoryCategory===group.category?'directory-category active':'directory-category'} onClick={()=>{setDirectoryCategory(group.category);setDirectorySearch('');}}>{group.category}</button>)}</div><input className="directory-search" value={directorySearch} onChange={e=>setDirectorySearch(e.target.value)} placeholder="Find a patch location…"/><p className="directory-help">Tap a location to mark it as planted. Your selections are saved on this device.</p><div className="directory-grid">{PATCH_DIRECTORY.filter(group=>group.category===directoryCategory).flatMap(group=>group.locations.filter(([place,req])=>(place+' '+req).toLowerCase().includes(directorySearch.toLowerCase())).map(([place,req])=>{const id=group.category+'::'+place;const planted=!!plantedLocations[id];<div key={id} className={planted?'directory-location planted':'directory-location'}><span className="directory-check">{planted?'✓':'○'}</span><div className="directory-location-copy"><b>{place}</b>{req&&<small>{req}</small>}{planted && typeof planted==='object' ? <><span className={planted.readyAt<=now?'patch-countdown ready':'patch-countdown'}>{planted.readyAt<=now?'✓ Ready to harvest':duration(planted.readyAt-now)}</span><small>{planted.crop} · planted {new Date(planted.plantedAt).toLocaleString([], {dateStyle:'short',timeStyle:'short'})}</small></> : <div className="plant-controls"><select aria-label={'Crop for '+place} value={selectedCrops[id] || CROP_OPTIONS[group.category]?.items[0] || 'Crop'} onChange={e=>setSelectedCrops(old=>({...old,[id]:e.target.value}))}>{(CROP_OPTIONS[group.category]?.items || ['Crop']).map(item=><option key={item}>{item}</option>)}</select><button className="plant-button" onClick={()=>{const cfg=CROP_OPTIONS[group.category] || {cycle:20,stages:4};const crop=selectedCrops[id] || cfg.items?.[0] || 'Crop';const plantedAt=Date.now();const cycle=cfg.cycle;const stages=cfg.stages;const firstTick=(Math.floor(plantedAt/(cycle*60000))+1)*cycle*60000;const readyAt=firstTick+(stages-1)*cycle*60000;setPlantedLocations(old=>({...old,[id]:{location:place,crop,plantedAt,readyAt,cycle,stages}}));}}>Plant</button></div>}</div>{planted && <button className="clear-plant" onClick={()=>setPlantedLocations(old=>{const next={...old};delete next[id];return next;})}>Clear</button>}</div>}))}</div><p className="directory-source">Patch list based on the OSRS Wiki. Quest, level and diary requirements are shown where relevant. Activity-only patches are listed separately.</p></section>
     </>}
     {activeTab==='birdhouse' &&     <section className="birdhouse-panel">
       <div className="birdhouse-icon">♧</div>
