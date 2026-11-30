@@ -128,3 +128,13 @@
 .history-summary b{font:12px 'DM Mono',monospace;color:#e5c47f;text-align:right}
 .history-empty{padding:18px 12px;background:#1b1711;border:1px dashed #59472d;border-radius:5px;color:#a99b7e;font-size:11px;line-height:1.6}
 @media(max-width:520px){.progress-heading{align-items:flex-start}.goal-numbers strong{font-size:26px}.goal-numbers span{font-size:10px}.milestone-row{gap:4px}.milestone{padding:7px 1px}.milestone b{font-size:14px}.milestone small{font-size:8px}.xp-chart{gap:4px}.xp-day b{font-size:8px}.xp-day small{font-size:8px}}
+
+
+/* Current Farming level progress */
+.next-level-card{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:9px 14px;align-items:center;margin:12px 0 16px;padding:12px;background:#1b1711;border:1px solid #59472d;border-radius:5px}
+.next-level-card>div:first-child{display:grid;gap:4px}
+.next-level-card strong{font:20px 'MedievalSharp',serif;color:#eadbb8}
+.next-level-card small{font-size:10px;color:#c1a978}
+.next-level-track{grid-column:1/-1;height:8px;background:#14110d;border-radius:8px;overflow:hidden}
+.next-level-track div{height:100%;background:linear-gradient(90deg,#718b49,#b8d080);border-radius:8px}
+.next-level-percent{grid-column:1/-1;text-align:right;color:#a9c47a;font:10px 'DM Mono',monospace}
