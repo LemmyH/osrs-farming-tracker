@@ -236,8 +236,9 @@ export default function App() {
     </nav>
     {activeTab==='farming' && <>
     <section className="directory-launch"><div><div className="eyebrow">PATCH LIBRARY</div><h2>Choose a patch type</h2><p>Select a category, then tap each location as you plant there.</p></div></section>
-    <section className="directory profile-panel">
-      <div className="eyebrow gold">YOUR ADVENTURER PROFILE</div><h2>Account progression</h2>
+    <details className="directory profile-panel">
+      <summary className="profile-summary"><span><span className="eyebrow gold">YOUR ADVENTURER PROFILE</span><strong>Account progression</strong><small>Farming level and quest unlocks · saved on this device</small></span><span className="profile-chevron">⌄</span></summary>
+      <div className="profile-content">
       <p className="directory-help">Set your Farming level and major unlocks. Your profile is saved on this device and helps identify which patches and routes you can access.</p>
       <div className="profile-level"><label htmlFor="farming-level">Farming level</label><input id="farming-level" type="number" min="1" max="99" value={accountProfile.farmingLevel??1} onChange={e=>setAccountProfile(old=>({...old,farmingLevel:e.target.value}))} onBlur={()=>setAccountProfile(old=>({...old,farmingLevel:Math.max(1,Math.min(99,Number(old.farmingLevel)||1))}))}/><span>/ 99</span></div>
       <div className="profile-unlocks">
@@ -253,7 +254,8 @@ export default function App() {
         <label><input type="checkbox" checked={!!accountProfile.childrenOfTheSun} onChange={e=>setAccountProfile(o=>({...o,childrenOfTheSun:e.target.checked}))}/> Children of the Sun</label>
       </div>
       <label className="profile-filter"><input type="checkbox" checked={!!accountProfile.showLevelLocked} onChange={e=>setAccountProfile(o=>({...o,showLevelLocked:e.target.checked}))}/> Show only patches within my Farming level</label>
-    </section>
+      </div>
+    </details>
     <section className="directory prep-panel">
       <div className="eyebrow gold">RUN PREPARATION</div><h2>What should I bring?</h2>
       <p className="directory-help">Choose a run and tick off your supplies before you set out. Items stored with a Tool Leprechaun may not need to be carried.</p>
