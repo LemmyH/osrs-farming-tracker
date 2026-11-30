@@ -8,17 +8,18 @@ const CROP_OPTIONS = {
   'Flower': {cycle:5,stages:4,items:['Marigold','Rosemary','Nasturtium','Woad','Limpwurt','White lily']},
   'Herb': {cycle:20,stages:4,items:['Guam','Marrentill','Tarromin','Harralander','Ranarr','Toadflax','Irit','Avantoe','Kwuarm','Snapdragon','Cadantine','Lantadyme','Dwarf weed','Torstol']},
   'Hops': {cycle:10,stages:4,items:['Barley','Hammerstone hops','Asgarnian hops','Jute','Yanillian hops','Krandorian hops','Wildblood hops']},
-  'Bush': {cycle:20,stages:6,items:['Redberries','Cadavaberries','Dwellberries','Jangerberries','White berries','Poison ivy']},
-  'Tree': {cycle:40,stages:7,items:['Oak','Willow','Maple','Yew','Magic']},
+  'Bush': {cycle:20,stages:8,items:['Redberries','Cadavaberries','Dwellberries','Jangerberries','White berries','Poison ivy']},
+  'Tree': {cycle:40,items:['Oak','Willow','Maple','Yew','Magic'],cropTimings:{'Oak':{stages:4},'Willow':{stages:6},'Maple':{stages:8},'Yew':{stages:9,firstStageMinutes:5},'Magic':{stages:12}}},
   'Fruit tree': {cycle:160,stages:6,items:['Apple','Banana','Orange','Curry','Pineapple','Papaya','Palm','Dragonfruit']},
   'Spirit tree': {cycle:320,stages:12,items:['Spirit tree']},
-  'Hardwood tree': {cycle:640,stages:7,items:['Teak','Mahogany','Camphor','Ironwood','Rosewood']},
-  'Cactus': {cycle:80,stages:6,items:['Cactus','Potato cactus']},
-  'Seaweed': {cycle:10,stages:6,items:['Giant seaweed']},
+  'Hardwood tree': {cycle:640,items:['Teak','Mahogany','Camphor','Ironwood','Rosewood'],cropTimings:{'Teak':{stages:7},'Mahogany':{stages:8},'Camphor':{stages:8},'Ironwood':{stages:8},'Rosewood':{stages:10}}},
+  'Cactus': {cycle:80,stages:7,items:['Cactus']},
+  'Potato cactus': {cycle:10,stages:7,items:['Potato cactus']},
+  'Seaweed': {cycle:10,stages:4,items:['Giant seaweed']},
   'Mushroom': {cycle:40,stages:6,items:['Bittercap mushroom']},
   'Belladonna': {cycle:80,stages:4,items:['Belladonna']},
   'Calquat': {cycle:160,stages:8,items:['Calquat']},
-  'Grape': {cycle:5,stages:8,items:['Grapes']},
+  'Grape': {cycle:5,stages:7,items:['Grapes']},
   'Hespori': {cycle:640,stages:6,items:['Hespori']},
   'Anima': {cycle:640,stages:6,items:['Attas','Iasor','Kronos']},
   'Celastrus': {cycle:160,stages:5,items:['Celastrus']},
@@ -27,6 +28,17 @@ const CROP_OPTIONS = {
   'Quest patches': {cycle:20,stages:4,items:['Quest crop']},
   'Activity patches': {cycle:10,stages:4,items:['Activity crop']}
 };
+function cropTiming(category,crop) {
+  const group=CROP_OPTIONS[category] || {cycle:20,stages:4};
+  return {...group,...(group.cropTimings?.[crop] || {})};
+}
+function estimatedReadyAt(plantedAt,category,crop) {
+  const timing=cropTiming(category,crop);
+  if (timing.firstStageMinutes) return plantedAt + (timing.firstStageMinutes + (timing.stages-1)*timing.cycle)*60000;
+  const cycle=timing.cycle*60000;
+  const firstTick=(Math.floor(plantedAt/cycle)+1)*cycle;
+  return firstTick+(timing.stages-1)*cycle;
+}
 
 const PATCH_DIRECTORY = [
   {category:'Allotment',locations:[['South of Falador','2 allotment patches'],['West of Port Phasmatys','2 allotment patches'],['North of Catherby','2 allotment patches'],['North of Ardougne','2 allotment patches'],['South-west Hosidius','2 allotment patches'],['Prifddinas','2 allotment patches · Song of the Elves'],['Ortus Farm','2 allotment patches · Varlamore'],['Harmony Island','1 allotment patch · The Great Brain Robbery']]},
@@ -152,7 +164,7 @@ export default function App() {
     </nav>
     {activeTab==='farming' && <>
     <section className="directory-launch"><div><div className="eyebrow">PATCH LIBRARY</div><h2>Choose a patch type</h2><p>Select a category, then tap each location as you plant there.</p></div></section>
-    <section className="directory"><div className="directory-category-list" aria-label="Choose a patch type">{PATCH_DIRECTORY.map(group=><button key={group.category} className={directoryCategory===group.category?'directory-category active':'directory-category'} onClick={()=>{setDirectoryCategory(group.category);setDirectorySearch('');}}>{group.category}</button>)}</div><input className="directory-search" value={directorySearch} onChange={e=>setDirectorySearch(e.target.value)} placeholder="Find a patch location…"/><p className="directory-help">Choose what you planted, then tap Plant to start its estimated growth timer. Timers save on this device.</p><div className="directory-grid">{PATCH_DIRECTORY.filter(group=>group.category===directoryCategory).flatMap(group=>group.locations.filter(([place,req])=>(place+' '+req).toLowerCase().includes(directorySearch.toLowerCase())).map(([place,req])=>{const id=group.category+'::'+place;const planted=plantedLocations[id];return <div key={id} className={planted?'directory-location planted':'directory-location'}><span className="directory-check">{planted?'✓':'○'}</span><div className="directory-location-copy"><b>{place}</b>{req&&<small>{req}</small>}{planted && typeof planted==='object' ? <><span className={planted.readyAt<=now?'patch-countdown ready':'patch-countdown'}>{planted.readyAt<=now?'✓ Ready to harvest':duration(planted.readyAt-now)}</span><small>{planted.crop} · planted {new Date(planted.plantedAt).toLocaleString([], {dateStyle:'short',timeStyle:'short'})}</small></> : <div className="plant-controls"><select aria-label={'Crop for '+place} value={selectedCrops[id] || CROP_OPTIONS[group.category]?.items[0] || 'Crop'} onChange={e=>setSelectedCrops(old=>({...old,[id]:e.target.value}))}>{(CROP_OPTIONS[group.category]?.items || ['Crop']).map(item=><option key={item}>{item}</option>)}</select><button className="plant-button" onClick={()=>{const cfg=CROP_OPTIONS[group.category] || {cycle:20,stages:4};const crop=selectedCrops[id] || cfg.items?.[0] || 'Crop';const plantedAt=Date.now();const cycle=cfg.cycle;const stages=cfg.stages;const firstTick=(Math.floor(plantedAt/(cycle*60000))+1)*cycle*60000;const readyAt=firstTick+(stages-1)*cycle*60000;setPlantedLocations(old=>({...old,[id]:{location:place,crop,plantedAt,readyAt,cycle,stages}}));}}>Plant</button></div>}</div>{planted && <button className="clear-plant" onClick={()=>setPlantedLocations(old=>{const next={...old};delete next[id];return next;})}>Clear</button>}</div>}))}</div><p className="directory-source">Timers follow OSRS growth ticks and are estimates. Disease, compost, Kronos effects and your personal tick offset can change when a crop is ready.</p></section>
+    <section className="directory"><div className="directory-category-list" aria-label="Choose a patch type">{PATCH_DIRECTORY.map(group=><button key={group.category} className={directoryCategory===group.category?'directory-category active':'directory-category'} onClick={()=>{setDirectoryCategory(group.category);setDirectorySearch('');}}>{group.category}</button>)}</div><input className="directory-search" value={directorySearch} onChange={e=>setDirectorySearch(e.target.value)} placeholder="Find a patch location…"/><p className="directory-help">Choose what you planted, then tap Plant to start its estimated growth timer. Timers save on this device.</p><div className="directory-grid">{PATCH_DIRECTORY.filter(group=>group.category===directoryCategory).flatMap(group=>group.locations.filter(([place,req])=>(place+' '+req).toLowerCase().includes(directorySearch.toLowerCase())).map(([place,req])=>{const id=group.category+'::'+place;const planted=plantedLocations[id];const readyAt=planted && typeof planted==='object' ? estimatedReadyAt(planted.plantedAt,group.category,planted.crop) : 0;return <div key={id} className={planted?'directory-location planted':'directory-location'}><span className="directory-check">{planted?'✓':'○'}</span><div className="directory-location-copy"><b>{place}</b>{req&&<small>{req}</small>}{planted && typeof planted==='object' ? <><span className={readyAt<=now?'patch-countdown ready':'patch-countdown'}>{readyAt<=now?'✓ Ready to harvest':duration(readyAt-now)}</span><small>{planted.crop} · planted {new Date(planted.plantedAt).toLocaleString([], {dateStyle:'short',timeStyle:'short'})}</small></> : <div className="plant-controls"><select aria-label={'Crop for '+place} value={selectedCrops[id] || CROP_OPTIONS[group.category]?.items[0] || 'Crop'} onChange={e=>setSelectedCrops(old=>({...old,[id]:e.target.value}))}>{(CROP_OPTIONS[group.category]?.items || ['Crop']).map(item=><option key={item}>{item}</option>)}</select><button className="plant-button" onClick={()=>{const crop=selectedCrops[id] || CROP_OPTIONS[group.category]?.items?.[0] || 'Crop';const plantedAt=Date.now();const timing=cropTiming(group.category,crop);const readyAt=estimatedReadyAt(plantedAt,group.category,crop);setPlantedLocations(old=>({...old,[id]:{location:place,crop,plantedAt,readyAt,cycle:timing.cycle,stages:timing.stages}}));}}>Plant</button></div>}</div>{planted && <button className="clear-plant" onClick={()=>setPlantedLocations(old=>{const next={...old};delete next[id];return next;})}>Clear</button>}</div>}))}</div><p className="directory-source">Timers follow OSRS growth ticks and are estimates. Disease, compost, Kronos effects and your personal tick offset can change when a crop is ready.</p></section>
     </>}
     {activeTab==='birdhouse' &&     <section className="birdhouse-panel">
       <div className="birdhouse-icon">♧</div>
