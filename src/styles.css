@@ -35,3 +35,18 @@
 .herb-route-stop.done .herb-route-copy b{color:#b6d18b}
 .herb-route-stop button{flex-shrink:0}
 @media(max-width:420px){.herb-route-stop{gap:6px;padding:7px}.herb-route-stop button{padding:7px;font-size:9px}.herb-route-copy small{font-size:9px}}
+
+
+/* Account progression and run preparation */
+.profile-panel h2,.prep-panel h2{font:25px 'MedievalSharp',serif;color:#f0dfb6;margin:6px 0 8px}
+.profile-level{display:flex;align-items:center;gap:10px;margin:14px 0;color:#e6d7b7;font-size:13px}
+.profile-level input{width:76px;background:#17130e;border:1px solid #695332;border-radius:5px;color:#f5e7c8;padding:8px}
+.profile-level span{color:#a99672;font-size:12px}
+.profile-unlocks{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:10px;margin:12px 0}
+.profile-unlocks label,.profile-filter,.prep-checklist label{display:flex;align-items:center;gap:9px;color:#cdbf9f;font-size:12px}
+.profile-unlocks input,.profile-filter input,.prep-checklist input{accent-color:#d2a64f;width:16px;height:16px}
+.profile-filter{padding-top:12px;border-top:1px solid #493b27}
+.prep-tabs{display:flex;flex-wrap:wrap;gap:7px;margin:14px 0}
+.prep-checklist{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px}
+.prep-checklist label{background:#211b13;border:1px solid #493b27;border-radius:5px;padding:10px}
+@media(max-width:600px){.profile-unlocks,.prep-checklist{grid-template-columns:1fr}.profile-panel,.prep-panel{padding:16px}}
