@@ -50,3 +50,7 @@
 .prep-checklist{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px}
 .prep-checklist label{background:#211b13;border:1px solid #493b27;border-radius:5px;padding:10px}
 @media(max-width:600px){.profile-unlocks,.prep-checklist{grid-template-columns:1fr}.profile-panel,.prep-panel{padding:16px}}
+
+.patch-lock{display:inline-block;margin-top:9px;padding:7px 9px;border:1px solid #74502e;border-radius:5px;background:#2b1d13;color:#e2b66a;font-size:11px;line-height:1.4}
+.directory-location.locked{border-color:#59402b;background:#211912}
+.directory-location.locked .directory-check{color:#9a7041}
