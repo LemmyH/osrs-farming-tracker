@@ -20,7 +20,7 @@ const CROP_OPTIONS = {
   'Belladonna': {cycle:80,stages:4,items:['Belladonna']},
   'Calquat': {cycle:160,stages:8,items:['Calquat']},
   'Grape': {cycle:5,stages:7,items:['Grapes']},
-  'Hespori': {cycle:640,stages:6,items:['Hespori']},
+  'Hespori': {cycle:640,stages:3,items:['Hespori']},
   'Anima': {cycle:640,stages:6,items:['Attas','Iasor','Kronos']},
   'Celastrus': {cycle:160,stages:5,items:['Celastrus']},
   'Redwood': {cycle:640,stages:10,items:['Redwood']},
