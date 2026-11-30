@@ -85,6 +85,12 @@ const TREE_ROUTE = [
   {place:'Tree Gnome Stronghold',teleport:'Spirit tree, grand seed pod or Slayer ring'},
   {place:'Farming Guild',teleport:'Skills necklace or Farming cape (65 Farming to enter)'}
 ];
+const BIRDHOUSE_ROUTE = [
+  {place:'Verdant Valley · North',detail:'First of the two valley traps. Check and reset this one first.'},
+  {place:'Verdant Valley · South',detail:'The second trap in Verdant Valley.'},
+  {place:'Mushroom Meadow',detail:'North of the magic mushtree in the Mushroom Forest.'},
+  {place:'Tar Swamp entrance',detail:'At the swamp entrance, south of Mushroom Meadow.'}
+];
 const FRUIT_TREE_ROUTE = [
   {place:'Tree Gnome Stronghold',teleport:'Spirit tree, grand seed pod or Slayer ring'},
   {place:'West of Tree Gnome maze',teleport:'Spirit tree to Tree Gnome Village; follow Elkoy through the maze, or fairy ring CIQ'},
@@ -121,6 +127,8 @@ export default function App() {
   const [patches,setPatches] = useState(saved.patches);
   const [offset,setOffset] = useState(Number(saved.offset || 0));
   const [birdhouseStartedAt,setBirdhouseStartedAt] = useState(saved.birdhouseStartedAt || null);
+  const [birdhouseRouteDone,setBirdhouseRouteDone] = useState(()=>{try{return JSON.parse(localStorage.getItem('gielinor-birdhouse-route-done')||'{}')}catch{return {}}});
+  const [birdhouseRouteActive,setBirdhouseRouteActive] = useState(false);
   const [now,setNow] = useState(Date.now());
   const [filter,setFilter] = useState('All');
   const [activeTab,setActiveTab] = useState('farming');
@@ -145,6 +153,7 @@ export default function App() {
 
   useEffect(() => { const id=setInterval(()=>setNow(Date.now()),1000); return ()=>clearInterval(id); },[]);
   useEffect(() => { localStorage.setItem(KEY,JSON.stringify({patches,offset,birdhouseStartedAt})); },[patches,offset,birdhouseStartedAt]);
+  useEffect(() => { localStorage.setItem('gielinor-birdhouse-route-done',JSON.stringify(birdhouseRouteDone)); },[birdhouseRouteDone]);
   useEffect(() => { localStorage.setItem('gielinor-planted-locations',JSON.stringify(plantedLocations)); },[plantedLocations]);
   useEffect(() => { localStorage.setItem('gielinor-herb-route-enabled',JSON.stringify(herbRouteEnabled)); },[herbRouteEnabled]);
   useEffect(() => { localStorage.setItem('gielinor-tree-route-enabled',JSON.stringify(treeRouteEnabled)); },[treeRouteEnabled]);
@@ -237,7 +246,8 @@ export default function App() {
     </section>}
     <section className="directory"><div className="directory-category-list" aria-label="Choose a patch type">{PATCH_DIRECTORY.map(group=><button key={group.category} className={directoryCategory===group.category?'directory-category active':'directory-category'} onClick={()=>{setDirectoryCategory(group.category);setDirectorySearch('');}}>{group.category}</button>)}</div><input className="directory-search" value={directorySearch} onChange={e=>setDirectorySearch(e.target.value)} placeholder="Find a patch location…"/><p className="directory-help">Choose what you planted, then tap Plant to start its estimated growth timer. Timers save on this device.</p><div className="directory-grid">{PATCH_DIRECTORY.filter(group=>group.category===directoryCategory).flatMap(group=>group.locations.filter(([place,req])=>(place+' '+req).toLowerCase().includes(directorySearch.toLowerCase())).map(([place,req])=>{const id=group.category+'::'+place;const planted=plantedLocations[id];const readyAt=planted && typeof planted==='object' ? estimatedReadyAt(planted.plantedAt,group.category,planted.crop) : 0;return <div key={id} className={planted?'directory-location planted':'directory-location'}><span className="directory-check">{planted?'✓':'○'}</span><div className="directory-location-copy"><b>{place}</b>{req&&<small>{req}</small>}{planted && typeof planted==='object' ? <><span className={readyAt<=now?'patch-countdown ready':'patch-countdown'}>{readyAt<=now?'✓ Ready to harvest':duration(readyAt-now)}</span><small>{planted.crop} · planted {new Date(planted.plantedAt).toLocaleString([], {dateStyle:'short',timeStyle:'short'})}</small></> : <div className="plant-controls"><select aria-label={'Crop for '+place} value={selectedCrops[id] || CROP_OPTIONS[group.category]?.items[0] || 'Crop'} onChange={e=>setSelectedCrops(old=>({...old,[id]:e.target.value}))}>{(CROP_OPTIONS[group.category]?.items || ['Crop']).map(item=><option key={item}>{item}</option>)}</select><button className="plant-button" onClick={()=>{const crop=selectedCrops[id] || CROP_OPTIONS[group.category]?.items?.[0] || 'Crop';const plantedAt=Date.now();const timing=cropTiming(group.category,crop);const readyAt=estimatedReadyAt(plantedAt,group.category,crop);setPlantedLocations(old=>({...old,[id]:{location:place,crop,plantedAt,readyAt,cycle:timing.cycle,stages:timing.stages}}));}}>Plant</button></div>}</div>{planted && <button className="clear-plant" onClick={()=>setPlantedLocations(old=>{const next={...old};delete next[id];return next;})}>Clear</button>}</div>}))}</div><p className="directory-source">Timers follow OSRS growth ticks and are estimates. Disease, compost, Kronos effects and your personal tick offset can change when a crop is ready.</p></section>
     </>}
-    {activeTab==='birdhouse' &&     <section className="birdhouse-panel">
+    {activeTab==='birdhouse' && <>
+    <section className="birdhouse-panel">
       <div className="birdhouse-icon">♧</div>
       <div className="birdhouse-copy">
         <div className="eyebrow gold">HUNTER · FOSSIL ISLAND</div>
@@ -247,10 +257,20 @@ export default function App() {
         <small>{!birdhouseStartedAt?'Start the timer when you’ve baited your birdhouses.':now-birdhouseStartedAt>=50*60000?'Your birdhouses should be ready to check.':'Started '+new Date(birdhouseStartedAt).toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'})}</small>
       </div>
       <div className="birdhouse-actions">
-        {!birdhouseStartedAt ? <button className="primary" onClick={()=>setBirdhouseStartedAt(Date.now())}>▶ Start run</button> :
-          <><button className="primary" onClick={()=>setBirdhouseStartedAt(Date.now())}>↻ Start next run</button><button className="harvest" onClick={()=>setBirdhouseStartedAt(null)}>Clear timer</button></>}
+        {!birdhouseStartedAt ? <button className="primary" onClick={()=>{setBirdhouseStartedAt(Date.now());setBirdhouseRouteDone({});setBirdhouseRouteActive(true);}}>▶ Start run</button> :
+          <><button className="primary" onClick={()=>{setBirdhouseStartedAt(Date.now());setBirdhouseRouteDone({});setBirdhouseRouteActive(true);}}>↻ Start next run</button><button className="harvest" onClick={()=>setBirdhouseStartedAt(null)}>Clear timer</button></>}
       </div>
-    </section>}
+    </section>
+    <section className="directory herb-route-panel birdhouse-route-panel">
+      <div className="eyebrow gold">FOSSIL ISLAND ROUTE COMPANION</div><h2>4-stop birdhouse route</h2>
+      <p className="directory-help">The recommended loop is Verdant Valley north, Verdant Valley south, Mushroom Meadow, then Tar Swamp. Tick off each trap as you empty it and place the next birdhouse.</p>
+      <div className="herb-route-actions"><button className="primary" onClick={()=>{setBirdhouseRouteDone({});setBirdhouseRouteActive(true);}}>▶ Start checklist</button><button className="outline" onClick={()=>{setBirdhouseRouteDone({});setBirdhouseRouteActive(false);}}>Reset checklist</button></div>
+      <div className="birdhouse-route-prep"><b>Getting there:</b> Use a Digsite pendant to reach Fossil Island, then the House on the Hill mushtree to Verdant Valley. Use the mushtree again to reach Mushroom Meadow for stop 3.</div>
+      <div className="herb-route-list">{BIRDHOUSE_ROUTE.map((stop,index)=>{const done=!!birdhouseRouteDone[stop.place];return <div key={stop.place} className={done?'herb-route-stop done':'herb-route-stop'}><span className="herb-route-number">{index+1}</span><div className="herb-route-copy"><b>{stop.place}</b><small>{stop.detail}</small></div>{birdhouseRouteActive&&<button className={done?'harvest':'plant-button'} onClick={()=>setBirdhouseRouteDone(old=>({...old,[stop.place]:!old[stop.place]}))}>{done?'✓ Checked':'Mark done'}</button>}</div>})}</div>
+      {birdhouseRouteActive&&<p className="directory-help"><b>{BIRDHOUSE_ROUTE.filter(x=>!birdhouseRouteDone[x.place]).length===0?'Birdhouse run complete!':'Next stop: '+(BIRDHOUSE_ROUTE.find(x=>!birdhouseRouteDone[x.place])?.place||'—')}</b> · {BIRDHOUSE_ROUTE.filter(x=>birdhouseRouteDone[x.place]).length} of 4 traps checked</p>}
+      <p className="directory-source">Tip: Bring four logs or pre-made birdhouses, seeds, a hammer and chisel if crafting on the route. An extra clockwork lets you build the next birdhouse while running between traps. Bone Voyage and unlocked mushtree destinations are needed for this established loop.</p>
+    </section>
+    </>}
     <footer><span>✦ GIELINOR FARMING LEDGER</span><span>Saved automatically on this device · Export backups regularly</span></footer>
     {modal&&<div className="backdrop" onMouseDown={e=>{if(e.target===e.currentTarget)setModal(false)}}><form className="modal" onSubmit={add}><div className="modal-head"><div><div className="eyebrow gold">NEW ENTRY</div><h2>Plant a patch</h2></div><button type="button" className="x close" onClick={()=>setModal(false)}>×</button></div>
       <label>Patch location or nickname<input required value={form.name} onChange={e=>change('name',e.target.value)} placeholder="e.g. Catherby herb patch"/></label>
