@@ -215,7 +215,7 @@ export default function App() {
     setter(next);
     const required=route.filter(stop=>!enabledPlaces || enabledPlaces[stop.place]!==false);
     if(required.length && required.every(stop=>next[stop.place])) {
-      setRunStats(old=>({...old,completed:{...old.completed,[type]:(old.completed?.[type]||0)+1}}));
+      setRunStats(old=>({...old,completed:{...old.completed,[type]:Math.min(old.started?.[type]||0,(old.completed?.[type]||0)+1)}}));
     }
   }
   const plantedEntries=Object.entries(plantedLocations).filter(([,entry])=>entry && typeof entry==='object');
