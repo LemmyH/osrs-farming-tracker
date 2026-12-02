@@ -171,7 +171,7 @@ export default function App() {
   const [alertsEnabled,setAlertsEnabled] = useState(localStorage.getItem('gielinor-alerts-enabled')==='true');
   const [form,setForm] = useState(freshForm);
   const [accountProfile,setAccountProfile] = useState(()=>{try{return JSON.parse(localStorage.getItem('gielinor-account-profile')||'{"farmingLevel":1,"songOfTheElves":false,"myArmsBigAdventure":false,"makingFriendsWithMyArm":false,"eliteMorytaniaDiary":false,"varlamoreAccess":false,"showLevelLocked":false,"priestInPeril":false,"visitedKourend":false,"greatBrainRobbery":false,"mourningEndPartOne":false,"childrenOfTheSun":false}')}catch{return {farmingLevel:1}}});
-  const [hiscoreUsername,setHiscoreUsername] = useState(()=>localStorage.getItem('gielinor-hiscore-username')||'Letstrygamin');
+  const [hiscoreUsername,setHiscoreUsername] = useState(()=>localStorage.getItem('gielinor-hiscore-username')||'');
   const [hiscoreData,setHiscoreData] = useState(()=>{try{return JSON.parse(localStorage.getItem('gielinor-hiscore-data')||'null')}catch{return null}});
   const [hiscoreLoading,setHiscoreLoading] = useState(false);
   const [hiscoreError,setHiscoreError] = useState('');
